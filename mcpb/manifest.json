@@ -1,0 +1,65 @@
+{
+  "manifest_version": "0.2",
+  "name": "xqc-mode",
+  "display_name": "xqc-mode",
+  "version": "0.4.0",
+  "description": "Prompt like xQc: rewrite prompts in his vibe-coding style (swarm it, zerg it, make no mistakes) and run them, or translate them back. Unofficial fan project.",
+  "long_description": "xqc-mode rewrites a normal prompt in the style xQc used while vibe-coding games live with Claude Code and Codex in December 2026, and translates that style back into a clean spec. Every fact of your prompt (numbers, paths, names, constraints) is kept; the voice goes around the content. Use the prompts `xqc` (rewrite your request and have Claude act on it) and `xqc_gen` (just the rewrite), or the tools `xqc_rewrite`, `xqc_translate` and `xqc_style_guide`. Offline, no network calls, no dependencies. Unofficial fan project, not affiliated with or endorsed by xQc.",
+  "author": {
+    "name": "Zedong Xun",
+    "url": "https://github.com/rhsiun"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rhsiun/xqc-mode"
+  },
+  "homepage": "https://github.com/rhsiun/xqc-mode",
+  "documentation": "https://github.com/rhsiun/xqc-mode#readme",
+  "support": "https://github.com/rhsiun/xqc-mode/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "mcp/server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/mcp/server.mjs"],
+      "env": {
+        "XQC_LEVEL": "${user_config.default_level}",
+        "XQC_SHOW": "${user_config.show_prompt}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "xqc_rewrite", "description": "Rewrite a normal prompt in xQc's vibe-coding style (levels lockin, cook, zerg, rage). Deterministic and offline; keeps every fact." },
+    { "name": "xqc_translate", "description": "Translate an xQc-style rambling prompt back into a clean task list with constraints and limits." },
+    { "name": "xqc_style_guide", "description": "Return the style guide (and optionally the phrasebook) for writing the rewrite by hand." }
+  ],
+  "prompts": [
+    { "name": "xqc", "description": "Rewrite your request in xQc style and have Claude act on it right away.", "arguments": ["request"], "text": "${arguments.request}" },
+    { "name": "xqc_gen", "description": "Only generate the xQc-style version of your request, to copy.", "arguments": ["request"], "text": "${arguments.request}" }
+  ],
+  "tools_generated": false,
+  "prompts_generated": true,
+  "user_config": {
+    "default_level": {
+      "type": "string",
+      "title": "Default level",
+      "description": "lockin (light), cook (default), zerg (Codex-era chaos, departments, up to 20 agents) or rage. You can still pick one per request, e.g. 'zerg: build a pong game'.",
+      "default": "cook",
+      "required": false
+    },
+    "show_prompt": {
+      "type": "string",
+      "title": "Where the xQc prompt shows",
+      "description": "output (top of the reply, default), thinking (only in Claude's thinking) or quiet (not shown). Per request: 'think: ...'.",
+      "default": "output",
+      "required": false
+    }
+  },
+  "keywords": ["xqc", "prompt", "vibe-coding", "swarm", "zerg", "rewrite", "translator", "fun"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}

@@ -12,7 +12,7 @@
 import { fileURLToPath } from "node:url";
 import { readFileSync, realpathSync } from "node:fs";
 
-export const VERSION = "0.3.1";
+export const VERSION = "0.4.0";
 export const LEVELS = ["lockin", "cook", "zerg", "rage"];
 export const CENSOR = ["pg", "bleep", "raw"];
 export const MAX_AGENTS = 128;

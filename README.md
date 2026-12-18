@@ -10,6 +10,8 @@ It is built from about 450,000 words of machine transcripts across nine of his s
 
 Unofficial fan project. Not affiliated with or endorsed by xQc.
 
+<p align="center"><img src="docs/demo.svg" alt="Terminal demo: npx github:rhsiun/xqc-mode -l rage rewrites &quot;fix the login bug in src/auth.ts. don't touch the tests.&quot; into an xQc-style prompt (swarm it, up to 20 agents), then --reverse translates a rambling xQc prompt back into tasks, constraints and limits" width="860"></p>
+
 ## Quick start
 
 **Install (Claude Code, Node 18+)**, in your terminal:
@@ -18,7 +20,7 @@ Unofficial fan project. Not affiliated with or endorsed by xQc.
 claude plugin marketplace add rhsiun/xqc-mode && claude plugin install xqc-mode@xqc-mode
 ```
 
-or inside Claude Code: `/plugin marketplace add rhsiun/xqc-mode`, then `/plugin install xqc-mode@xqc-mode`. Start a new session and you're set. (Codex, Kiro and others: see [Install](#install).)
+or inside Claude Code: `/plugin marketplace add rhsiun/xqc-mode`, then `/plugin install xqc-mode@xqc-mode`. Start a new session and you're set. (Claude Desktop, Codex, Kiro and others: see [Install](#install).)
 
 **Just want a taste first?** No install, any terminal with Node 18+:
 
@@ -88,6 +90,8 @@ All hooks run one script, `skills/xqc-mode/scripts/hook.mjs`, which works out wh
 | Subagent `xqc-rewriter` | `agents/` (Claude), `kiro/agents/` (Kiro) | Claude Code, Kiro |
 | MCP server `xqc`: tools `xqc_rewrite`, `xqc_translate`, `xqc_style_guide`; prompts `xqc`, `xqc_gen` | `mcp/server.mjs` | Any MCP client |
 | CLI `xqc` (deterministic, offline, zero dependencies) | `skills/xqc-mode/scripts/xqc.mjs` | Node 18+ |
+| Claude Desktop extension (`.mcpb`, one click) | `mcpb/manifest.json`, built by `scripts/build-mcpb.mjs`, attached to each [release](https://github.com/rhsiun/xqc-mode/releases/latest) | Claude Desktop |
+| Installers for skills-only setups | `install.sh` (macOS, Linux), `install.ps1` (Windows) | Kiro, Claude Code, Codex |
 | Kiro Power (skill + MCP + steering) | `plugin.json`, `mcp.json`, `dev.kiro/` | Kiro IDE, kiro-cli |
 
 ## Levels
@@ -128,6 +132,10 @@ More in [`skills/xqc-mode/references/examples.md`](skills/xqc-mode/references/ex
 
 Then type `xqc: <prompt>` (or `/xqc-mode:xqc zerg: build a pong game in UE5 ...`) to run it, `xqc gen: <prompt>` or `/xqc-mode:xqc-gen ...` to only generate it, `/xqc-mode:unxqc <rambling prompt>` to translate. Saying "xqc this: ..." still gets you a hand-written rewrite from the skill. To try it without installing: `claude --plugin-dir ./xqc-mode`.
 
+### Claude Desktop (one click)
+
+Download `xqc-mode-<version>.mcpb` from the [latest release](https://github.com/rhsiun/xqc-mode/releases/latest) and double-click it (or Settings -> Extensions -> Install Extension). Pick your default level and where the xQc'd prompt shows in the extension's settings. Then use the `xqc` and `xqc_gen` prompts from the + menu, or ask Claude to use the `xqc_rewrite` / `xqc_translate` tools.
+
 ### Kiro (IDE and CLI) as a Power
 
 - IDE: Powers panel -> Add Custom Power -> Import power from a repository URL -> `https://github.com/rhsiun/xqc-mode`.
@@ -152,6 +160,15 @@ or skills only: `cp -R skills/xqc-mode ~/.agents/skills/`, then `$xqc-mode`. The
 ./install.sh kiro claude --link
 ./install.sh claude --project   # into ./.claude of the current project
 ```
+
+Windows (PowerShell 5.1 or 7), from a clone:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1                          # kiro + claude + agents into %USERPROFILE%
+powershell -ExecutionPolicy Bypass -File .\install.ps1 kiro -Project -Link -Force
+```
+
+Switches: `-Link` (junctions, no admin needed), `-Force`, `-Project`, `-NoHooks`, `-Help`; the `--flags` from install.sh work too.
 
 ### MCP server only
 
@@ -194,7 +211,12 @@ npm test            # rewrite fact-preservation, directives + hook, MCP protocol
 claude plugin validate .
 ```
 
-Bump the version in `package.json`, both `plugin.json` files and the SKILL.md `metadata.version` together; `npm run validate` checks they match.
+Assets: `node scripts/make-demo.mjs` regenerates `docs/demo.svg` from real CLI output (it fails if the CLI disagrees), and `node scripts/make-social.mjs` renders `.github/social-preview.png` with headless Chromium (upload it under Settings -> Social preview).
+
+Releasing:
+
+1. Bump the version in `package.json`, both `plugin.json` files, `mcpb/manifest.json`, the SKILL.md `metadata.version` and `VERSION` in `skills/xqc-mode/scripts/xqc.mjs`, and add a `## [x.y.z]` section to [CHANGELOG.md](CHANGELOG.md). `npm run validate` fails until all of these agree.
+2. Push, then `git tag vx.y.z && git push origin vx.y.z`. The release workflow re-runs the tests, checks the tag matches, builds the Claude Desktop extension (`npm run build:mcpb` locally) and publishes the GitHub release with the changelog section as notes.
 
 ## License
 

@@ -32,6 +32,38 @@ jobs:
       - name: CLI smoke test (npx entry point)
         run: npx --yes . -l zerg -s 1 "fix the login bug in src/auth.ts"
 
+  installer-windows:
+    name: install.ps1 (${{ matrix.shell }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: install.ps1 into a scratch project, then run the Kiro hook it wrote
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP "xqc-$(Get-Random)"; New-Item -ItemType Directory $dir | Out-Null; Set-Location $dir
+          & "$env:GITHUB_WORKSPACE\install.ps1" kiro claude agents -Project
+          if ($LASTEXITCODE) { exit 1 }
+          $bytes = [IO.File]::ReadAllBytes("$dir\.kiro\hooks\xqc-mode.json"); if ($bytes[0] -eq 0xEF) { throw 'hook file has a BOM' }
+          $hook = Get-Content -Raw .kiro\hooks\xqc-mode.json | ConvertFrom-Json
+          $env:USER_PROMPT = 'xqc zerg: fix a.js'
+          $out = node .kiro\skills\xqc-mode\scripts\hook.mjs --format kiro | Out-String
+          if (-not ($out -match '<xqc_prompt level="zerg">')) { throw "hook output: $out" }
+          Remove-Item Env:USER_PROMPT
+          $again = & "$env:GITHUB_WORKSPACE\install.ps1" kiro -Project 6>&1 | Out-String
+          if ($again -notmatch 'skip') { throw 'second run did not skip' }
+          & "$env:GITHUB_WORKSPACE\install.ps1" -Project -Link -Force
+          if ((Get-Item -Force .claude\skills\xqc-mode).LinkType -ne 'Junction') { throw 'expected a junction' }
+
   plugin:
     name: claude plugin validate + installer
     runs-on: ubuntu-latest
@@ -42,6 +74,10 @@ jobs:
           node-version: 22
       - name: Validate the Claude Code plugin
         run: npx --yes @anthropic-ai/claude-code plugin validate .
+      - name: Build the Claude Desktop extension (validates and smoke-tests the bundle)
+        run: node scripts/build-mcpb.mjs
+      - name: Release notes exist for this version
+        run: node scripts/release-notes.mjs > /dev/null
       - name: install.sh into a scratch project, then run the Kiro hook it wrote
         run: |
           set -eu

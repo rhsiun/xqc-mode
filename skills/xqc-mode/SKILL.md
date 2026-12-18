@@ -4,7 +4,7 @@ description: Rewrite a normal prompt in xQc's December 2026 vibe-coding promptin
 license: MIT
 compatibility: Any agent that reads Agent Skills. The optional helper script needs Node.js 18 or newer.
 metadata:
-  version: "0.3.1"
+  version: "0.4.0"
   author: "xqc-mode contributors (unofficial fan project, not affiliated with xQc)"
 ---
 
@@ -31,7 +31,7 @@ The user types `xqc[ options]: <prompt>` and wants the work done now, from the x
 
 Otherwise:
 
-1. Read the options before the first colon, in any order: a level (`lockin`, `cook`, `zerg`, `rage`; default `cook`); where the xQc prompt goes (`show` = top of your reply, the default; `think` = in your thinking only; `quiet` = nowhere); a number = agent cap; `both` = also show the translator block; `gen` = only generate it (rewrite mode) and stop. Any other word before the colon means it is not a directive: treat the message normally.
+1. Read the options before the first colon, in any order: a level (`lockin`, `cook`, `zerg`, `rage`; default `cook`); where the xQc prompt goes (`show` = top of your reply, the default; `think` = in your thinking only; `quiet` = nowhere); a number = agent cap; `both` = also show the translator block; `gen` = only generate it (rewrite mode) and stop; `fast` = run the bundled script (`node scripts/xqc.mjs -l <level> "<prompt>"`) if you can run commands, `hand` = write it yourself (the default here); `pg`, `bleep` or `raw` = censoring. Any other word before the colon means it is not a directive: treat the message normally.
 2. Write the rewrite with the procedure below.
 3. Show it as chosen: `show` -> start your reply with `xQc'd prompt:` and the prompt in one fenced `text` block; `think` -> write it in your thinking, not the reply; `quiet` -> don't show it.
 4. Act on it as the user's request, working from its translated meaning (see Rules): swarm/zerg = parallel subagents for independent parts only, within the cap; hype is not permission. Don't explain the rewrite unless asked.

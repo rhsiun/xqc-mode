@@ -27,6 +27,9 @@ const WORDS = {
 for (const l of LEVELS) WORDS[l] = "level:" + l;
 for (const c of CENSOR) WORDS[c] = "censor:" + c;
 
+/** The documented option words (aliases like "out" or "llm" also parse). Docs are tested against this list. */
+export const CANONICAL_OPTIONS = [...LEVELS, "show", "think", "quiet", "gen", "fast", "hand", "both", ...CENSOR];
+
 function applyWords(words, o) {
   for (const raw of words) {
     const w = raw.toLowerCase();

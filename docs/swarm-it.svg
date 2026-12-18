@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="330" viewBox="0 0 860 330" role="img" aria-labelledby="t d">
+<title id="t">SWARM IT.</title>
+<desc id="d">A caption card: &quot;SWARM IT.&quot; in huge letters with little sub-agent dots fanning out of the period. Quote: &quot;When I say swarm it, it means sub agents out the wazoo. Bang, bang, bang. Everybody&apos;s in line.&quot; — xQc on stream, Dec 11, 2026. Unofficial fan project.</desc>
+<style>
+.title{font-family:Impact,Haettenschweiler,"Arial Black","Franklin Gothic Heavy","Helvetica Neue",Lato,"DejaVu Sans",sans-serif;font-weight:900;font-size:116px;letter-spacing:1px}
+.sans{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,"Liberation Sans","DejaVu Sans",sans-serif}
+.ray{stroke:#d97757;stroke-opacity:.45;stroke-width:1.6;stroke-dasharray:2 7;stroke-linecap:round}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.p0{animation:pulse 2.4s ease-in-out 0.0s infinite}
+.p1{animation:pulse 2.4s ease-in-out 0.4s infinite}
+.p2{animation:pulse 2.4s ease-in-out 0.8s infinite}
+.p3{animation:pulse 2.4s ease-in-out 1.2s infinite}
+.p4{animation:pulse 2.4s ease-in-out 1.6s infinite}
+.p5{animation:pulse 2.4s ease-in-out 2.0s infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d1a18"/><stop offset="1" stop-color="#141413"/></linearGradient>
+<radialGradient id="glow" cx="662" cy="128" r="260" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d97757" stop-opacity=".22"/><stop offset="1" stop-color="#d97757" stop-opacity="0"/></radialGradient>
+<clipPath id="card"><rect width="860" height="330" rx="16"/></clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect width="860" height="330" fill="url(#bg)"/>
+<rect width="860" height="330" fill="url(#glow)"/>
+<g transform="rotate(-4 304 111.3)">
+<g class="ray"><line x1="542" y1="138" x2="653.8" y2="44.2"/><line x1="542" y1="138" x2="739.3" y2="66.2"/><line x1="542" y1="138" x2="803.8" y2="128.9"/><line x1="542" y1="138" x2="736.2" y2="193.7"/></g>
+<circle class="p0" cx="589.5" cy="98.1" r="8" fill="#ffffff"/>
+<circle class="p1" cx="623.2" cy="69.9" r="7" fill="#d97757"/>
+<circle class="p2" cx="653.8" cy="44.2" r="6" fill="#d97757"/>
+<circle class="p3" cx="611.5" cy="112.7" r="8" fill="#ffffff"/>
+<circle class="p4" cx="654.8" cy="97" r="7" fill="#d97757"/>
+<circle class="p5" cx="698" cy="81.2" r="6" fill="#d97757"/>
+<circle class="p0" cx="739.3" cy="66.2" r="5" fill="#ffffff"/>
+<circle class="p1" cx="600" cy="136" r="8" fill="#d97757"/>
+<circle class="p2" cx="649.9" cy="134.2" r="7" fill="#ffffff"/>
+<circle class="p3" cx="701.9" cy="132.4" r="6" fill="#d97757"/>
+<circle class="p4" cx="753.9" cy="130.6" r="5" fill="#d97757"/>
+<circle class="p5" cx="803.8" cy="128.9" r="4" fill="#ffffff"/>
+<circle class="p0" cx="609.3" cy="157.3" r="8" fill="#ffffff"/>
+<circle class="p1" cx="653.5" cy="170" r="7" fill="#d97757"/>
+<circle class="p2" cx="695.8" cy="182.1" r="6" fill="#d97757"/>
+<circle class="p3" cx="736.2" cy="193.7" r="5" fill="#ffffff"/>
+<text class="title" x="64" y="157" textLength="492" lengthAdjust="spacingAndGlyphs" fill="#d97757">SWARM IT.</text>
+<text class="title" x="58" y="150" textLength="492" lengthAdjust="spacingAndGlyphs" fill="#ffffff" stroke="#141413" stroke-width="7" stroke-linejoin="round" paint-order="stroke">SWARM IT.</text>
+</g>
+<rect x="54" y="204" width="752" height="68" rx="10" fill="#000" fill-opacity=".72"/>
+<text class="sans" x="430" y="231" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="600">“When I say swarm it, it means sub agents out the wazoo.</text>
+<text class="sans" x="430" y="257" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="600">Bang, bang, bang. Everybody&apos;s in line.”</text>
+<text class="sans" x="58" y="306" fill="#b5b2ab" font-size="15" font-style="italic">— xQc on stream, Dec 11, 2026</text>
+<text class="sans" x="802" y="306" text-anchor="end" fill="#8a8781" font-size="12" letter-spacing="1.5">UNOFFICIAL FAN PROJECT</text>
+</g>
+<rect x="0.5" y="0.5" width="859" height="329" rx="16" fill="none" stroke="#3a3936"/>
+</svg>

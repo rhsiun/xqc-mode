@@ -1,0 +1,140 @@
+{
+  "about": "A real Claude Code session with the xqc-mode plugin, captured with `claude -p ... --output-format stream-json` and used to build docs/demo.svg. Sandbox paths are shortened to ~/demo-app; nothing else is changed. See scripts/capture-demo.sh.",
+  "claude_code_version": "2.1.352",
+  "model": "sonnet",
+  "plugin_version": "0.4.0",
+  "run": {
+    "cwd": "~/demo-app",
+    "prompt": "xqc rage: fix the login bug in src/auth.js. don't touch the tests.",
+    "steps": [
+      {
+        "type": "text",
+        "text": "xQc'd prompt:\n```text\nOkay. Listen to me. So, I want you to fix the login bug in src/auth.js. Don't touch the tests. We're not doing that. We are not doing that. And get this first, the git thing, so if it's bad we can revert. Swarm the fudge out of this. Up to 20 agents. I have the money for the tokens. Like, it has to just work. Get it done. Then run the tests. Show proof. Get everybody back to work.\n```"
+      },
+      {
+        "type": "tool",
+        "id": "toolu_01HHvbSYY78onLsbxrv26uck",
+        "name": "Bash",
+        "input": {
+          "command": "git status --short && git log --oneline -3 && git ls-files",
+          "description": "Check git state and list tracked files"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_01HHvbSYY78onLsbxrv26uck",
+        "is_error": false,
+        "output": "82fdbfd init\npackage.json\nsrc/auth.js\ntest/auth.test.js"
+      },
+      {
+        "type": "tool",
+        "id": "toolu_011dLkCspuSVMBGJAEk9JwHr",
+        "name": "Bash",
+        "input": {
+          "command": "cat package.json src/auth.js test/auth.test.js",
+          "description": "Read the package file, auth source and tests"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_011dLkCspuSVMBGJAEk9JwHr",
+        "is_error": false,
+        "output": "{ \"name\": \"demo-app\", \"version\": \"1.0.0\", \"type\": \"module\", \"private\": true, \"scripts\": { \"test\": \"node --test\" } }\n// Tiny login module for the demo.\nconst users = new Map([\n  [\"dana@example.com\", { password: \"hunter2\", name: \"Dana\" }],\n  [\"lee@example.com\", { password: \"correct horse\", name: \"Lee\" }],\n]);\n\nexport function login(email, password) {\n  const user = users.get(email.trim());\n  if (!user) return { ok: false, error: \"unknown user\" };\n  if (user.password = password) return { ok: true, name: user.name };\n  return { ok: false, error: \"wrong password\" };\n}\nimport { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { login } from \"../src/auth.js\";\n\ntest(\"right password logs in\", () => assert.deepEqual(login(\"dana@example.com\", \"hunter2\"), { ok: true, name: \"Dana\" }));\ntest(\"wrong password is rejected\", () => assert.deepEqual(login(\"dana@example.com\", \"nope\"), { ok: false, error: \"wrong password\" }));\ntest(\"email is case-insensitive\", () => assert.equal(login(\"Lee@Example.com\", \"correct horse\").ok, true));\ntest(\"unknown user is rejected\", () => assert.equal(login(\"x@example.com\", \"a\").ok, false));"
+      },
+      {
+        "type": "text",
+        "text": "The tree is clean, so `82fdbfd` is already your revert point. This is a small fix in one file, so I'm doing it myself without subagents."
+      },
+      {
+        "type": "tool",
+        "id": "toolu_01C1Q8WqAJBE1XPx6KPVqVV4",
+        "name": "Bash",
+        "input": {
+          "command": "sed -i 's/users\\.get(email\\.trim())/users.get(email.trim().toLowerCase())/; s/user\\.password = password/user.password === password/' src/auth.js && git diff && npm test; echo \"exit=$?\"; git status --short",
+          "description": "Apply the two login fixes, show diff, run tests"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_01C1Q8WqAJBE1XPx6KPVqVV4",
+        "is_error": true,
+        "output": "This Bash command contains multiple operations. The following parts require approval: sed -i 's/users\\.get(email\\.trim())/users.get(email.trim().toLowerCase())/; s/user\\.password = password/user.password === password/' src/auth.js, echo \"exit=$?\""
+      },
+      {
+        "type": "tool",
+        "id": "toolu_01MnrRBTxUxkY6wRAQNniX9c",
+        "name": "Read",
+        "input": {
+          "file_path": "~/demo-app/src/auth.js"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_01MnrRBTxUxkY6wRAQNniX9c",
+        "is_error": false,
+        "output": "1\t// Tiny login module for the demo.\n2\tconst users = new Map([\n3\t  [\"dana@example.com\", { password: \"hunter2\", name: \"Dana\" }],\n4\t  [\"lee@example.com\", { password: \"correct horse\", name: \"Lee\" }],\n5\t]);\n6\t\n7\texport function login(email, password) {\n8\t  const user = users.get(email.trim());\n9\t  if (!user) return { ok: false, error: \"unknown user\" };\n10\t  if (user.password = password) return { ok: true, name: user.name };\n11\t  return { ok: false, error: \"wrong password\" };\n12\t}\n13\t"
+      },
+      {
+        "type": "tool",
+        "id": "toolu_01HjEdKw1yXXGHjBetJ76w2M",
+        "name": "Edit",
+        "input": {
+          "replace_all": false,
+          "file_path": "~/demo-app/src/auth.js",
+          "old_string": "  const user = users.get(email.trim());\n  if (!user) return { ok: false, error: \"unknown user\" };\n  if (user.password = password)",
+          "new_string": "  const user = users.get(email.trim().toLowerCase());\n  if (!user) return { ok: false, error: \"unknown user\" };\n  if (user.password === password)"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_01HjEdKw1yXXGHjBetJ76w2M",
+        "is_error": false,
+        "output": "The file ~/demo-app/src/auth.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+      },
+      {
+        "type": "tool",
+        "id": "toolu_017HmDNE5vdTXyFyo27gCNQ4",
+        "name": "Bash",
+        "input": {
+          "command": "npm test",
+          "description": "Run the test suite"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_017HmDNE5vdTXyFyo27gCNQ4",
+        "is_error": false,
+        "output": "> demo-app@1.0.0 test\n> node --test\n\nTAP version 13\n# Subtest: right password logs in\nok 1 - right password logs in\n  ---\n  duration_ms: 0.889062\n  type: 'test'\n  ...\n# Subtest: wrong password is rejected\nok 2 - wrong password is rejected\n  ---\n  duration_ms: 0.093274\n  type: 'test'\n  ...\n# Subtest: email is case-insensitive\nok 3 - email is case-insensitive\n  ---\n  duration_ms: 0.115588\n  type: 'test'\n  ...\n# Subtest: unknown user is rejected\nok 4 - unknown user is rejected\n  ---\n  duration_ms: 0.08134\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 50.640031"
+      },
+      {
+        "type": "tool",
+        "id": "toolu_011oFJu5jaPA5Egv6JREw4yY",
+        "name": "Bash",
+        "input": {
+          "command": "git status --short && git diff",
+          "description": "Show changed files and diff"
+        }
+      },
+      {
+        "type": "result",
+        "tool_use_id": "toolu_011oFJu5jaPA5Egv6JREw4yY",
+        "is_error": false,
+        "output": " M src/auth.js\ndiff --git a/src/auth.js b/src/auth.js\nindex 804ba5d..0065f57 100644\n--- a/src/auth.js\n+++ b/src/auth.js\n@@ -5,8 +5,8 @@ const users = new Map([\n ]);\n \n export function login(email, password) {\n-  const user = users.get(email.trim());\n+  const user = users.get(email.trim().toLowerCase());\n   if (!user) return { ok: false, error: \"unknown user\" };\n-  if (user.password = password) return { ok: true, name: user.name };\n+  if (user.password === password) return { ok: true, name: user.name };\n   return { ok: false, error: \"wrong password\" };\n }"
+      },
+      {
+        "type": "text",
+        "text": "I fixed the login bug in `src/auth.js`, and all 4 tests pass (`npm test`: `# pass 4`, `# fail 0`). I didn't touch the tests.\n\nThere were two problems:\n\n1. **Any password worked for a known email.** `user.password = password` assigned the value instead of comparing it, and also overwrote the stored password. It now uses `===`.\n2. **Email matching was case-sensitive.** `Lee@Example.com` didn't match, so the email is now lowercased before lookup.\n\n```diff\n-  const user = users.get(email.trim());\n+  const user = users.get(email.trim().toLowerCase());\n   if (!user) return { ok: false, error: \"unknown user\" };\n-  if (user.password = password) return { ok: true, name: user.name };\n+  if (user.password === password) return { ok: true, name: user.name };\n```\n\nThe change is uncommitted. The tree was clean before I started, so `git restore src/auth.js` puts it back to `82fdbfd`. I used no subagents, since this was two lines in one file."
+      }
+    ],
+    "result": {
+      "turns": 8,
+      "cost_usd": 0.22,
+      "duration_ms": 14713
+    }
+  },
+  "gen": {
+    "cwd": "~/demo-app",
+    "prompt": "xqc gen zerg: add a leaderboard page. only the top 10 players.",
+    "output": "UserPromptSubmit operation blocked by hook:\nxQc'd prompt (zerg), generated offline. Nothing was sent to the model:\n\nOkay. Me and you here, this is the board of directors table, okay? I want you to add a leaderboard page. That one's for the frontend guys. Only the top 10 players. Just that. Now zerg it. Zerging is swarming times ten. As many agents as you can, up to 20 agents. If you think you can handle more, then slam it, but not more than 20 agents. Give me a checkpoint with a screenshot of your progress. Then spin it up so I can click around and see it. Get cooking, and I'll see you at your next checkpoint."
+  }
+}

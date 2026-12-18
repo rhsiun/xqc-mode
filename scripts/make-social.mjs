@@ -4,13 +4,12 @@
 // No dependencies: writes an HTML page to a temp folder and screenshots it with a headless Chromium.
 // Chromium is found in Playwright's cache (`npx playwright install chromium-headless-shell` or `... chromium`),
 // or set CHROME_PATH to any Chrome/Chromium binary. Upload the PNG in the repo's Settings > Social preview.
-// The sample is real: the engine's output for the README's `npx ... -l rage "fix the login bug"` command.
+// The card is real: the prompt and xQc'd prompt from the Claude Code session in docs/demo-session.json.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { rewrite } from "../skills/xqc-mode/scripts/xqc.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, ".github/social-preview.png");
@@ -54,22 +53,29 @@ function findChromium() {
   fail("no Chromium found. Install one with `npx playwright install chromium-headless-shell`, or set CHROME_PATH to a Chrome/Chromium binary.");
 }
 
-// ---------- content ----------
+// ---------- content (verbatim from the real Claude Code session in docs/demo-session.json) ----------
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const PROMPT = "fix the login bug";
-const sample = rewrite(PROMPT, { level: "rage" }); // what `npx github:rhsiun/xqc-mode -l rage "fix the login bug"` prints
-const HOT = ["Don't overcook.", "Don't overcook it.", "Swarm the fudge out of this.", "SWARM IT.", "Swarm it.", "Up to 20 agents.", "Make no mistakes."];
+const run = JSON.parse(readFileSync(join(ROOT, "docs/demo-session.json"), "utf8")).run;
+const PROMPT = run.prompt; // "xqc rage: fix the login bug in src/auth.js. don't touch the tests."
+const m = /^(.*)\n```\w*\n([\s\S]*?)\n```$/.exec(run.steps.find((s) => s.type === "text").text);
+if (!m) fail("docs/demo-session.json: the first text step is not `xQc'd prompt:` + a fenced block");
+const [, HEAD, XQ] = m;
+const HOT = ["Swarm the fudge out of this.", "Up to 20 agents."];
 
-// excerpt: whole sentences up to about three card lines; the card wraps it (so highlights can span a line break)
+// excerpt: the opening sentences, "…", the swarm line, "…" (whole sentences only, every cut marked)
 function excerpt(text, maxChars) {
-  let out = "";
-  for (const sent of text.split(/(?<=[.!?])\s+/)) {
-    if (out && (out + " " + sent).length > maxChars) return out + " …";
-    out = out ? out + " " + sent : sent;
+  const sents = text.split(/(?<=[.!?])\s+/);
+  const hot = sents.findIndex((x) => x === HOT[0]);
+  if (hot < 0) fail(`"${HOT[0]}" is not in the xQc'd prompt any more; pick a new highlight`);
+  const tail = sents.slice(hot, hot + 2).join(" ") + " …";
+  let head = "";
+  for (const x of sents.slice(0, hot)) {
+    if ((head + " " + x + " … " + tail).length > maxChars) break;
+    head = head ? head + " " + x : x;
   }
-  return out;
+  return head + " … " + tail;
 }
-let sampleHtml = esc(excerpt(sample, 200));
+let sampleHtml = esc(excerpt(XQ, 150));
 for (const h of HOT) sampleHtml = sampleHtml.split(esc(h)).join(`<b>${esc(h)}</b>`);
 
 const SANS = `"Inter","SF Pro Display","Segoe UI","Helvetica Neue","Lato","Ubuntu",Arial,sans-serif`;
@@ -78,21 +84,25 @@ const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:${W}px;height:${H}px;overflow:hidden}
-body{background:#0b0e14;color:#e6edf3;font-family:${SANS};position:relative}
+body{background:#100f0e;color:#e6edf3;font-family:${SANS};position:relative}
 .glow{position:absolute;inset:0;background:
-  radial-gradient(620px 420px at 1120px 40px,rgba(255,140,50,.16),transparent 70%),
+  radial-gradient(620px 420px at 1120px 40px,rgba(217,119,87,.20),transparent 70%),
   radial-gradient(560px 380px at 80px 640px,rgba(63,185,80,.13),transparent 70%)}
 .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1.2px,transparent 1.3px);background-size:28px 28px;
   -webkit-mask-image:linear-gradient(115deg,transparent 35%,#000 100%)}
 .wrap{position:absolute;left:96px;right:96px;top:70px;bottom:64px;display:flex;flex-direction:column}
 h1{font-size:132px;line-height:1;font-weight:900;letter-spacing:-4px}
-h1 span{color:#ffa657}
+h1 span{color:#e8875f}
 .tag{font-family:${MONO};font-size:31px;margin-top:22px;color:#c9d1d9;font-weight:600}
-.tag em{font-style:normal;color:#ffa657}
-.term{margin-top:38px;background:#161b22;border:1.5px solid #30363d;border-radius:14px;padding:22px 28px 24px;
-  font-family:${MONO};font-size:21px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.45)}
-.cmd{color:#e6edf3;font-weight:600}.cmd i{font-style:normal;color:#3fb950}.cmd s{text-decoration:none;color:#d2a8ff}.cmd q{color:#a5d6ff;quotes:none}
-.out{color:#aeb7c2;max-width:74ch;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.out b{color:#ffa657;font-weight:600}
+.tag em{font-style:normal;color:#e8875f}
+.term{margin-top:34px;background:#1a1918;border:1.5px solid #3a3936;border-radius:14px;padding:20px 24px 22px;
+  font-family:${MONO};font-size:20px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.box{border:1.5px solid #d97757;border-radius:9px;padding:7px 16px;color:#ececec;font-weight:600}
+.box i{font-style:normal;color:#d97757;margin-right:12px}
+.said{margin-top:14px;display:flex;gap:14px;color:#ececec}
+.said .dot{color:#ececec}
+.said h3{font:inherit;font-weight:700}
+.out{color:#cfcdc8;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.out b{color:#eb8f6a;font-weight:600}
 .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline}
 .where{font-size:27px;font-weight:700;color:#e6edf3;letter-spacing:.2px}
 .where span{color:#6e7681;margin:0 10px}
@@ -103,8 +113,8 @@ h1 span{color:#ffa657}
   <h1>xqc<span>-mode</span></h1>
   <div class="tag">prompt like xQc. <em>swarm it.</em> <em>zerg it.</em> make no mistakes.</div>
   <div class="term">
-    <div class="cmd"><i>$</i> npx github:rhsiun/xqc-mode <s>-l</s> rage <q>"${esc(PROMPT)}"</q></div>
-    <div class="out">${sampleHtml}</div>
+    <div class="box"><i>&gt;</i>${esc(PROMPT)}</div>
+    <div class="said"><span class="dot">●</span><div><h3>${esc(HEAD)}</h3><div class="out">${sampleHtml}</div></div></div>
   </div>
   <div class="foot">
     <div class="where">Claude Code<span>·</span>Codex<span>·</span>Kiro<span>·</span>MCP</div>

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rhsiun/xqc-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/rhsiun/xqc-mode/actions/workflows/ci.yml)
 
-> "When I say swarm it, it means sub agents out the wazoo. Bang, bang, bang. Everybody's in line." (xQc, Dec 11, 2026)
+<p align="center"><img src="docs/swarm-it.svg" alt="SWARM IT. Quote: When I say swarm it, it means sub agents out the wazoo. Bang, bang, bang. Everybody's in line. (xQc on stream, Dec 11, 2026). Unofficial fan project." width="860"></p>
 
 **xqc-mode** rewrites a normal prompt in the style xQc used while building games live with Claude Code and Codex in December 2026: voice-dictation rambling, "I want you to..." chains, repeated scope fences, "don't overcook", "swarm it", "zerg it", "launch it so I can play it", "and make no mistakes". It also runs the other way: the **translator** he asked for on stream, which turns xQc-speak back into a clean spec.
 
@@ -10,7 +10,8 @@ It is built from about 450,000 words of machine transcripts across nine of his s
 
 Unofficial fan project. Not affiliated with or endorsed by xQc.
 
-<p align="center"><img src="docs/demo.svg" alt="Terminal demo: npx github:rhsiun/xqc-mode -l rage rewrites &quot;fix the login bug in src/auth.ts. don't touch the tests.&quot; into an xQc-style prompt (swarm it, up to 20 agents), then --reverse translates a rambling xQc prompt back into tasks, constraints and limits" width="860"></p>
+<p align="center"><img src="docs/demo.svg" alt="A real Claude Code session with the xqc-mode plugin: xqc rage: fix the login bug in src/auth.js. don't touch the tests. Claude shows the xQc'd prompt, fixes it itself without subagents, and npm test passes 4 of 4. Then xqc gen zerg writes a prompt instantly without calling the model." width="860"></p>
+<p align="center"><sub>A real Claude Code session with the plugin, condensed. Full transcript: <a href="docs/demo-session.json"><code>docs/demo-session.json</code></a>.</sub></p>
 
 ## Quick start
 
@@ -211,7 +212,7 @@ npm test            # rewrite fact-preservation, directives + hook, MCP protocol
 claude plugin validate .
 ```
 
-Assets: `node scripts/make-demo.mjs` regenerates `docs/demo.svg` from real CLI output (it fails if the CLI disagrees), and `node scripts/make-social.mjs` renders `.github/social-preview.png` with headless Chromium (upload it under Settings -> Social preview).
+Assets: `sh scripts/capture-demo.sh` records a real Claude Code session with the plugin into `docs/demo-session.json` (one short Sonnet run), and `node scripts/make-demo.mjs` renders it as `docs/demo.svg` (it fails if any rendered text is not in the transcript). `node scripts/make-swarm.mjs` builds `docs/swarm-it.svg`, and `node scripts/make-social.mjs` renders `.github/social-preview.png` with headless Chromium (upload it under Settings -> Social preview).
 
 Releasing:
 

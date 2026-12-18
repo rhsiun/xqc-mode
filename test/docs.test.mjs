@@ -32,9 +32,11 @@ test("argument hints in the slash commands only offer real options", () => {
   }
 });
 
-test("the README demo shows exactly what the CLI prints today", async () => {
+test("the README images are up to date with their sources (demo: the recorded Claude Code session)", async () => {
   const { spawnSync } = await import("node:child_process");
   const { fileURLToPath } = await import("node:url");
-  const r = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/make-demo.mjs", import.meta.url)), "--check"], { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
+  for (const script of ["make-demo.mjs", "make-swarm.mjs"]) {
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL(`../scripts/${script}`, import.meta.url)), "--check"], { encoding: "utf8" });
+    assert.equal(r.status, 0, `${script}: ${r.stderr || r.stdout}`);
+  }
 });

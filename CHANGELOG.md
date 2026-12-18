@@ -6,7 +6,7 @@ All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); 
 
 ### Changed
 - The README demo and the social preview now show xqc-mode inside Claude Code: a real session with the plugin (recorded by `scripts/capture-demo.sh`, transcript in `docs/demo-session.json`), rendered by `scripts/make-demo.mjs`, which fails if any text drifts from the transcript.
-- New "SWARM IT." header graphic (`docs/swarm-it.svg`, text only, built by `scripts/make-swarm.mjs`).
+- "SWARM" meme image at the top of the README (`docs/swarm.jpg`).
 
 ## [0.4.0] - 2026-12-17
 

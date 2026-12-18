@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/rhsiun/xqc-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/rhsiun/xqc-mode/actions/workflows/ci.yml)
 
-<p align="center"><img src="docs/swarm-it.svg" alt="SWARM IT. Quote: When I say swarm it, it means sub agents out the wazoo. Bang, bang, bang. Everybody's in line. (xQc on stream, Dec 11, 2026). Unofficial fan project." width="860"></p>
+<p align="center"><img src="docs/swarm.jpg" alt="Meme collage of xQc's stream face, repeated across green code-filled screens, with the caption SWARM" width="520"></p>
+
+> "When I say swarm it, it means sub agents out the wazoo. Bang, bang, bang. Everybody's in line." (xQc, Dec 11, 2026)
 
 **xqc-mode** rewrites a normal prompt in the style xQc used while building games live with Claude Code and Codex in December 2026: voice-dictation rambling, "I want you to..." chains, repeated scope fences, "don't overcook", "swarm it", "zerg it", "launch it so I can play it", "and make no mistakes". It also runs the other way: the **translator** he asked for on stream, which turns xQc-speak back into a clean spec.
 
@@ -212,7 +214,7 @@ npm test            # rewrite fact-preservation, directives + hook, MCP protocol
 claude plugin validate .
 ```
 
-Assets: `sh scripts/capture-demo.sh` records a real Claude Code session with the plugin into `docs/demo-session.json` (one short Sonnet run), and `node scripts/make-demo.mjs` renders it as `docs/demo.svg` (it fails if any rendered text is not in the transcript). `node scripts/make-swarm.mjs` builds `docs/swarm-it.svg`, and `node scripts/make-social.mjs` renders `.github/social-preview.png` with headless Chromium (upload it under Settings -> Social preview).
+Assets: `sh scripts/capture-demo.sh` records a real Claude Code session with the plugin into `docs/demo-session.json` (one short Sonnet run), and `node scripts/make-demo.mjs` renders it as `docs/demo.svg` (it fails if any rendered text is not in the transcript). And `node scripts/make-social.mjs` renders `.github/social-preview.png` with headless Chromium (upload it under Settings -> Social preview).
 
 Releasing:
 

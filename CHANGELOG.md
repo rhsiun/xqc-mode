@@ -2,11 +2,6 @@
 
 All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); each release on GitHub carries the matching section below.
 
-## [Unreleased]
-
-### Added
-- `directory/xqc-mode/`: a text-only build of the plugin (skill, commands, subagent; no hooks, MCP server or scripts) for Anthropic's plugin directory, which accepts only text plugins from organizations that aren't Verified. `scripts/build-directory.mjs` generates it from the sources and the tests fail if it is stale.
-
 ## [0.5.0] - 2026-12-18
 
 ### Added

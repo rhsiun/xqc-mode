@@ -7,7 +7,7 @@
   "bin": { "xqc-mode": "skills/xqc-mode/scripts/xqc.mjs", "xqc": "skills/xqc-mode/scripts/xqc.mjs", "xqc-mcp": "mcp/server.mjs" },
   "exports": "./skills/xqc-mode/scripts/xqc.mjs",
   "engines": { "node": ">=18" },
-  "files": ["skills", "mcp", "hooks", "commands", "agents", "kiro", "dev.kiro", ".claude-plugin", "plugin.json", "mcp.json", ".mcp.json", "install.sh", "install.ps1", "README.md", "CHANGELOG.md", "LICENSE"],
+  "files": ["skills", "mcp", "hooks", "commands", "agents", "kiro", "dev.kiro", ".claude-plugin", "plugin.json", "mcp.json", ".mcp.json", "install.sh", "install.ps1", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"],
   "scripts": { "test": "node test/run.mjs", "validate": "node test/validate.mjs", "build:mcpb": "node scripts/build-mcpb.mjs" },
   "keywords": ["xqc", "prompt", "mcp", "agent-skill", "claude-code", "kiro", "codex"]
 }

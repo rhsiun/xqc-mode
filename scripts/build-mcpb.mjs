@@ -22,6 +22,7 @@ try {
   copy("mcpb/manifest.json", "manifest.json");
   copy(".claude-plugin/icon.png", "icon.png");
   copy("LICENSE");
+  copy("NOTICE");
   copy("mcp/server.mjs");
   copy("skills/xqc-mode/SKILL.md");
   copy("skills/xqc-mode/scripts/xqc.mjs");

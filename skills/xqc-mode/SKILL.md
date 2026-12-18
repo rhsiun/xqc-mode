@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any agent that reads Agent Skills. The optional helper script needs Node.js 18 or newer.
 metadata:
   version: "0.4.0"
-  author: "xqc-mode contributors (unofficial fan project, not affiliated with xQc)"
+  author: "xqc-mode contributors"
 ---
 
 # xqc-mode

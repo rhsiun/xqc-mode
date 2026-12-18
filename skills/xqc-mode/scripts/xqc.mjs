@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // xqc-mode: rewrite a normal prompt in xQc's live-dictation prompting style, or translate one back.
-// Zero dependencies. Node >= 18. Unofficial fan project, not affiliated with xQc.
+// Zero dependencies. Node >= 18.
 //
 //   xqc "add dark mode to the settings page"            # cook level (default)
 //   xqc -l zerg -a 12 --both "build a pong game ..."    # Dec 13-16 era, departments, with translator block
@@ -487,7 +487,7 @@ export function unxqc(input) {
 }
 
 // ---------- CLI ----------
-const HELP = `xqc-mode ${VERSION}: prompt like xQc (unofficial)
+const HELP = `xqc-mode ${VERSION}: prompt like xQc
 
 Usage: xqc [options] [prompt...]      (reads stdin when no prompt is given)
 

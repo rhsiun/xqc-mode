@@ -106,7 +106,6 @@ h1 span{color:#e8875f}
 .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline}
 .where{font-size:27px;font-weight:700;color:#e6edf3;letter-spacing:.2px}
 .where span{color:#6e7681;margin:0 10px}
-.fan{font-size:20px;color:#8b949e;border:1.5px solid #30363d;border-radius:999px;padding:6px 16px}
 </style></head><body>
 <div class="glow"></div><div class="dots"></div>
 <div class="wrap">
@@ -118,7 +117,6 @@ h1 span{color:#e8875f}
   </div>
   <div class="foot">
     <div class="where">Claude Code<span>·</span>Codex<span>·</span>Kiro<span>·</span>MCP</div>
-    <div class="fan">unofficial fan project</div>
   </div>
 </div>
 </body></html>

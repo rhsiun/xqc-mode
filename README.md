@@ -181,7 +181,7 @@ Any MCP client, straight from npm:
 { "mcpServers": { "xqc": { "command": "npx", "args": ["-y", "xqc-mode", "mcp"] } } }
 ```
 
-Or from a clone: `{ "command": "node", "args": ["/absolute/path/to/xqc-mode/mcp/server.mjs"] }`. It is also listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.rhsiun/xqc-mode`.
+Or from a clone: `{ "command": "node", "args": ["/absolute/path/to/xqc-mode/mcp/server.mjs"] }`.
 
 Besides the tools it offers two MCP prompts, `xqc` (rewrite and act on it) and `xqc_gen` (rewrite only), each with one `request` argument that takes the same `options: prompt` form as the chat prefix. The server speaks both the legacy `initialize` handshake and the 2026-07-28 `server/discover` protocol, has no dependencies, and makes no network calls.
 

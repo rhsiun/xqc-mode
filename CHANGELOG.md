@@ -6,7 +6,7 @@ All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); 
 
 ### Added
 - Published on npm: `npx xqc-mode "..."` runs the rewriter with no install, and `npx -y xqc-mode mcp` starts the MCP server for any MCP client.
-- Listed in the official MCP Registry as `io.github.rhsiun/xqc-mode`.
+- `mcpName` in package.json (`io.github.rhsiun/xqc-mode`) for the official MCP Registry.
 
 ### Changed
 - The README demo and the social preview now show xqc-mode inside Claude Code: a real session with the plugin (recorded by `scripts/capture-demo.sh`, transcript in `docs/demo-session.json`), rendered by `scripts/make-demo.mjs`, which fails if any text drifts from the transcript.

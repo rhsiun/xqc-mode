@@ -325,7 +325,11 @@ export function rewrite(prompt, opts = {}) {
   const deptTags = [];
   let taskIdx = 0, lastLen = 0, lastDept = null, fenceCount = 0, questions = 0, sentIdx = 0, asides = 0, lastAside = -1, firstTask = null, hedged = false;
   const terms = []; // the user's own technical terms, in order, as they wrote them
-  if (jargon) for (const m of text.replace(/```[\s\S]*?```/g, " ").matchAll(TECH_RE)) if (!terms.some((t) => t.toLowerCase() === m[0].toLowerCase())) terms.push(m[0]);
+  // Terms from "don't / never / only" sentences are never echoed: "PBR, rig, all that. Slam that in." after
+  // "Don't touch the lighting rig" would contradict the user, the way his own contradictions were built literally.
+  if (jargon) for (const sent of splitSentences(text.replace(/```[\s\S]*?```/g, " ")))
+    if (!NEG_RE.test(sent.trim()) && !/^(?:only|just|leave|keep)\b/i.test(sent.trim()))
+      for (const m of sent.matchAll(TECH_RE)) if (!terms.some((t) => t.toLowerCase() === m[0].toLowerCase())) terms.push(m[0]);
   const pre = () => (R.chance(P.filler) ? R.pick(BANK.filler) + " " : "");
   const tag = () => (R.chance(P.tag) ? R.pick(BANK.tag) : "");
   const join = (lead, body) => (lead ? `${lead} ${lowerFirst(body)}` : body);

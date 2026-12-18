@@ -236,3 +236,11 @@ test("translator follows his corrections and relays, like on stream", () => {
   assert.match(out, /Use Lumen and Nanite/); assert.doesNotMatch(out, /heckler|lagging|11 Labs|I'm done/i);
   assert.equal(out.match(/Hank AI/g).length, 1);
 });
+
+test("jargon never echoes a term from one of the user's limits (no 'rig, all that. Slam that in.' after 'Don't touch the lighting rig')", () => {
+  for (const seed of SEEDS) for (const level of LEVELS) {
+    const out = rewrite("Add LODs and PBR materials to the crates. Don't touch the lighting rig. Never use ray tracing.", { level, seed, jargon: true, yap: true });
+    for (const m of out.matchAll(/([^.!?]*)(?:all that|Slam that in|whatever|I don't know what)[^.!?]*/gi))
+      assert.doesNotMatch(m[0], /\brig\b|ray tracing/i, `[${level}/${seed}] echoed a fenced term: ${m[0]}`);
+  }
+});

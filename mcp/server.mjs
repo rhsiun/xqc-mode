@@ -7,12 +7,12 @@ import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { rewrite, unxqc, extractFacts, detectDomain, LEVELS, CENSOR, VERSION } from "../skills/xqc-mode/scripts/xqc.mjs";
+import { rewrite, unxqc, extractFacts, taskType, normAgents, LEVELS, CENSOR, VERSION, MAX_AGENTS } from "../skills/xqc-mode/scripts/xqc.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REFS = join(HERE, "..", "skills", "xqc-mode", "references");
 const SERVER_INFO = { name: "xqc-mode", version: VERSION };
-const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const LEGACY = ["2025-11-25", "2025-06-18", "2024-11-05"]; // 2025-03-26 omitted: it allows JSON-RPC batches, which this server does not process
 const MODERN = ["2026-07-28"];
 const ALL = [...MODERN, ...LEGACY];
 const MAX_INPUT = 20000;
@@ -28,7 +28,7 @@ const TOOLS = [
       properties: {
         prompt: { type: "string", description: "The normal prompt to restyle" },
         level: { type: "string", enum: LEVELS, description: "lockin (light), cook (default, Dec 8-11 Claude era), zerg (Dec 13-16 Codex era: departments, orchestrator, agent cap, self-audit loop), rage (caps, threats)" },
-        agents: { type: "integer", minimum: 1, maximum: 128, description: "Agent cap to state in the prompt (default 4; zerg 20)" },
+        agents: { type: "integer", minimum: 1, maximum: MAX_AGENTS, description: "Agent cap to state in the prompt (default 4; zerg 20)" },
         censor: { type: "string", enum: CENSOR, description: "pg (default: fudge/freaking), bleep ([ __ ] like the captions), raw" },
         both: { type: "boolean", description: "Append a plain 'translator' block saying what the agent should actually do" },
         seed: { type: "string", description: "Change to get different phrasing for the same prompt" },
@@ -72,6 +72,11 @@ function readRef(name) {
 function callTool(name, args = {}) {
   const text = (t) => ({ content: [{ type: "text", text: t }], isError: false });
   const bad = (t) => ({ content: [{ type: "text", text: t }], isError: true });
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) return null;
+  if (!args || typeof args !== "object" || Array.isArray(args)) return bad("arguments must be an object");
+  const extra = Object.keys(args).filter((k) => !(k in tool.inputSchema.properties));
+  if (extra.length) return bad(`unknown argument(s): ${extra.join(", ")}`);
   switch (name) {
     case "xqc_rewrite": {
       const p = args.prompt;
@@ -79,14 +84,21 @@ function callTool(name, args = {}) {
       if (p.length > MAX_INPUT) return bad(`prompt is longer than ${MAX_INPUT} characters`);
       if (args.level !== undefined && !LEVELS.includes(args.level)) return bad(`level must be one of ${LEVELS.join(", ")}`);
       if (args.censor !== undefined && !CENSOR.includes(args.censor)) return bad(`censor must be one of ${CENSOR.join(", ")}`);
-      const out = rewrite(p, { level: args.level, agents: args.agents, censor: args.censor, both: !!args.both, seed: args.seed });
-      return { ...text(out), structuredContent: { text: out, level: args.level || "cook", domain: detectDomain(p), facts: extractFacts(p) } };
+      if (args.agents !== undefined && !Number.isInteger(args.agents)) return bad(`agents must be an integer from 1 to ${MAX_AGENTS}`);
+      if (args.both !== undefined && typeof args.both !== "boolean") return bad("both must be a boolean");
+      if (args.seed !== undefined && typeof args.seed !== "string" && typeof args.seed !== "number") return bad("seed must be a string");
+      let out;
+      try {
+        normAgents(args.agents, args.level || "cook");
+        out = rewrite(p, { level: args.level, agents: args.agents, censor: args.censor, both: !!args.both, seed: args.seed });
+      } catch (e) { return bad(e.message); }
+      return { ...text(out), structuredContent: { text: out, level: args.level || "cook", type: taskType(p), facts: extractFacts(p) } };
     }
     case "xqc_translate": {
       const t = args.text;
       if (typeof t !== "string" || !t.trim()) return bad("text must be a non-empty string");
       if (t.length > MAX_INPUT * 5) return bad(`text is longer than ${MAX_INPUT * 5} characters`);
-      return text(unxqc(t));
+      try { return text(unxqc(t)); } catch (e) { return bad(e.message); }
     }
     case "xqc_style_guide":
       return text(readRef("style-guide.md") + (args.include_phrasebook ? "\n\n" + readRef("phrasebook.md") : ""));
@@ -100,13 +112,19 @@ const ok = (id, result, modern) => send({ jsonrpc: "2.0", id, result: modern ? {
 const err = (id, code, message, data) => send({ jsonrpc: "2.0", id, error: { code, message, ...(data ? { data } : {}) } });
 
 function handle(msg) {
-  const { id, method, params = {} } = msg || {};
-  const isRequest = id !== undefined && id !== null;
+  const { id, method } = msg;
+  const isRequest = "id" in msg;
+  if (msg.jsonrpc !== "2.0" || typeof method !== "string" || (isRequest && typeof id !== "string" && typeof id !== "number")) {
+    if (isRequest || msg.jsonrpc !== "2.0") err(typeof id === "string" || typeof id === "number" ? id : null, -32600, "Invalid Request");
+    return;
+  }
+  if (!isRequest) return; // notifications (initialized, cancelled, ...) get no reply and need no action here
+  if (msg.params !== undefined && (msg.params === null || typeof msg.params !== "object" || Array.isArray(msg.params))) return err(id, -32602, "Invalid params");
+  const params = msg.params || {};
   const reqVer = params?._meta?.["io.modelcontextprotocol/protocolVersion"];
   const modern = typeof reqVer === "string";
   if (modern && !MODERN.includes(reqVer)) {
-    if (isRequest) err(id, -32022, "Unsupported protocol version", { supported: ALL, requested: reqVer });
-    return;
+    return err(id, -32022, "Unsupported protocol version", { supported: ALL, requested: reqVer });
   }
   switch (method) {
     case "initialize": {
@@ -125,8 +143,7 @@ function handle(msg) {
       return ok(id, r, modern);
     }
     default:
-      if (typeof method === "string" && method.startsWith("notifications/")) return;
-      if (isRequest) err(id, -32601, `Method not found: ${method}`);
+      err(id, -32601, `Method not found: ${method}`);
   }
 }
 

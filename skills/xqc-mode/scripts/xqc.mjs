@@ -6,17 +6,18 @@
 //   xqc -l zerg -a 12 --both "build a pong game ..."    # Dec 13-16 era, departments, with translator block
 //   echo "..." | xqc --reverse                          # xQc-speak -> clean prompt
 //
-// Every user sentence is carried through verbatim (only the lead-in is restyled), so numbers, names,
-// paths, code spans and quoted strings survive. Style is added around the content, never inside it.
+// User text is inserted byte-for-byte: only the lead-in of a sentence is restyled and no regex ever
+// runs over user content after insertion. Fenced code blocks pass through untouched.
 
-import { pathToFileURL } from "node:url";
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { readFileSync, realpathSync } from "node:fs";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const LEVELS = ["lockin", "cook", "zerg", "rage"];
 export const CENSOR = ["pg", "bleep", "raw"];
+export const MAX_AGENTS = 128;
 
-// ---------- seeded randomness (same input -> same output unless --seed changes) ----------
+// ---------- seeded randomness ----------
 function hash(str) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
@@ -31,48 +32,63 @@ function rng(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  return {
-    next,
-    pick: (arr) => arr[Math.floor(next() * arr.length)],
-    chance: (p) => next() < p,
-  };
+  return { next, pick: (arr) => arr[Math.floor(next() * arr.length)], chance: (p) => next() < p };
 }
 
 // ---------- parsing ----------
-const ABBREV = /\b(e\.g|i\.e|etc|vs|approx|fig|no|mr|ms|dr)\.$/i;
+const ABBREV_END = /\b(?:e\.g|i\.e|etc|vs|approx|fig|mr|ms|mrs|dr|no)\.$/i;
+const PROTECT = /`[^`\n]*`|"[^"\n]*"|https?:\/\/[^\s]*?(?=[.,;:!?)]*(?:\s|$))|\b[\w-]+(?:\.[\w-]+)+\b|\d+\.\d+/g;
 
-export function splitSentences(text) {
-  const lines = String(text).replace(/\r/g, "").split("\n");
+// Items: {kind:"code", text} for fenced blocks, {kind:"bullet"|"line", text} otherwise.
+function blocks(text) {
+  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
   const out = [];
-  let buf = "";
-  const flush = () => { if (buf.trim()) out.push(buf.trim()); buf = ""; };
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) { flush(); continue; }
-    const bullet = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
-    if (bullet) { flush(); out.push(bullet[1].trim()); continue; }
-    if (/^```/.test(line)) { flush(); continue; }
-    buf += (buf ? " " : "") + line;
-    if (/[.!?:]$/.test(line) && !ABBREV.test(line)) flush();
+  let buf = [];
+  const flush = () => { if (buf.length) out.push({ kind: "line", text: buf.join(" ").trim() }); buf = []; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(```|~~~)/.test(line)) {
+      flush();
+      const fence = line.trim().slice(0, 3);
+      const code = [line];
+      for (i++; i < lines.length; i++) { code.push(lines[i]); if (lines[i].trim().startsWith(fence)) break; }
+      out.push({ kind: "code", text: code.join("\n") });
+      continue;
+    }
+    const t = line.trim();
+    if (!t) { flush(); continue; }
+    const b = t.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (b) { flush(); out.push({ kind: "bullet", text: b[1].trim() }); continue; }
+    buf.push(t);
+    if (/[:]$/.test(t)) flush();
   }
   flush();
-  // split paragraphs into sentences; keep code spans, quotes, URLs and decimals intact
-  // masking is 1:1 in length, so split offsets found on the masked string slice the original exactly
-  const sentences = [];
-  for (const chunk of out) {
-    const masked = chunk.replace(/`[^`]*`|"[^"]*"|https?:\/\/\S+|\b\S+\.\S+\b/g, (m) => m.replace(/[.!?]/g, "\u0000"));
-    const re = /[.!?]+\s+(?=[A-Za-z0-9"'`(\[])/g;
-    let start = 0;
-    for (const m of masked.matchAll(re)) {
-      const before = chunk.slice(Math.max(0, m.index - 6), m.index + 1);
-      if (/\b(?:e\.g|i\.e|etc|vs|approx|mr|ms|dr)\.$/i.test(before)) continue;
-      const end = m.index + m[0].trimEnd().length;
-      sentences.push(chunk.slice(start, end).trim());
-      start = m.index + m[0].length;
-    }
-    sentences.push(chunk.slice(start).trim());
+  return out.filter((b) => b.text);
+}
+
+function sentencesOf(chunk) {
+  const masked = chunk.replace(PROTECT, (m) => m.replace(/[.!?]/g, "\u0000"));
+  const res = [];
+  let start = 0;
+  // split after . ! ? (optionally closing quote/paren), or after a quoted string that itself ends in . ! ?
+  const re = /[.!?]+["')\]]?\s+(?=\S)|\u0000"\s+(?=[A-Z])/g;
+  for (const m of masked.matchAll(re)) {
+    const end = m.index + m[0].trimEnd().length;
+    if (ABBREV_END.test(chunk.slice(Math.max(0, end - 6), end))) continue;
+    res.push(chunk.slice(start, end).trim());
+    start = m.index + m[0].length;
   }
-  return sentences.filter(Boolean);
+  res.push(chunk.slice(start).trim());
+  return res.filter(Boolean);
+}
+
+export function splitSentences(text) {
+  const out = [];
+  for (const b of blocks(text)) {
+    if (b.kind === "code") continue;
+    out.push(...(b.kind === "bullet" ? [b.text] : sentencesOf(b.text)));
+  }
+  return out;
 }
 
 const VERBS = new Set(("add build create make fix refactor write implement update remove delete change set use move rename " +
@@ -82,343 +98,388 @@ const VERBS = new Set(("add build create make fix refactor write implement updat
   "send open launch ship rewrite translate polish tune profile benchmark cache validate parse extract load save store " +
   "fetch call expose bump pin lint format sort filter group map reduce train evaluate label tag style animate " +
   "draw sketch prototype mock stub monitor alert log trace audit secure harden encrypt verify reproduce triage " +
-  "organize restructure simplify reduce increase decrease limit cap throttle retry schedule automate script " +
-  "export import upload download sync publish release package containerize dockerize provision teach learn " +
-  "read go start stop try get let replicate spawn swap").split(" "));
+  "organize restructure simplify increase decrease limit cap throttle retry schedule automate script persist " +
+  "export import upload download sync publish release package containerize dockerize provision teach learn cover " +
+  "read go start stop try get let replicate spawn swap fetch print return respond allow block add").split(" "));
+const FUNCTION_WORDS = new Set("the a an it this that these those there it's its we our my your their some any all each every then also so and but or when if while once after before because since what why how where who which is are can does do".split(" "));
 
-const NEG_RE = /^(?:please\s+)?(?:don't|do not|dont|never|no need to|avoid|stop|no)\b/i;
-const ONLY_RE = /^(?:(?:please\s+)?only|just)\b/i;
+const NEG_RE = /^(?:please\s+)?(?:don't|do not|dont|never|no need to|avoid|no(?=\s+[a-z])(?!\s+(?:one|matter|longer)\b)|stop(?=\s+\w+ing\b))\b/i;
+const ONLY_RE = /^(?:please\s+)?only\b/i;
+
+function stripLead(s) {
+  let t = s.trim(), prev;
+  do {
+    prev = t;
+    t = t.replace(/^(?:please|pls|kindly|so|and|also|now then|then|now|oh,? and|by the way|next thing|plus)[,\s]+/i, "");
+  } while (t !== prev);
+  return t;
+}
 
 export function classify(sentence) {
-  let s = sentence.trim().replace(/^(?:please|pls|kindly)[,\s]+/i, "");
-  if (NEG_RE.test(sentence.trim())) return { kind: "fence", text: s };
-  if (ONLY_RE.test(s) && !/^just\s+(?:a|an|the)\b/i.test(s)) return { kind: "only", text: s };
+  const s = stripLead(sentence);
+  if (NEG_RE.test(s)) return { kind: "fence", text: s };
+  if (ONLY_RE.test(s)) return { kind: "only", text: s };
   let m;
-  if ((m = s.match(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?(.+?)\??$/i))) return { kind: "task", text: m[1] };
+  if ((m = s.match(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?(.+?)\?$/i))) return { kind: "task", text: m[1] };
   if ((m = s.match(/^(?:i\s+(?:need|want|would like|'d like)|i'd\s+like)\s+(?:you\s+)?to\s+(.+)$/i))) return { kind: "task", text: m[1] };
-  if ((m = s.match(/^(?:i\s+(?:need|want))\s+(.+)$/i))) return { kind: "want", text: m[1] };
-  if ((m = s.match(/^(?:let's|lets|we\s+(?:need|should|have)\s+to|we\s+should)\s+(.+)$/i))) return { kind: "task", text: m[1] };
+  if ((m = s.match(/^i\s+(?:need|want)\s+(.+)$/i))) return { kind: "want", text: m[1] };
+  if ((m = s.match(/^(?:let's|lets|we\s+(?:need|have)\s+to|we\s+should)\s+(.+)$/i))) return { kind: "task", text: m[1] };
+  if (/\?$/.test(s)) return { kind: "question", text: s };
   const first = (s.match(/^[A-Za-z']+/) || [""])[0].toLowerCase();
   if (VERBS.has(first)) return { kind: "task", text: s };
-  if (/^(?:it|this|that|the|our|my|we|there|currently|right now)\b/i.test(s) && /\b(?:is|are|was|keeps?|doesn't|does not|fails?|broke|crash)/i.test(s))
+  if (/^(?:it|this|that|the|our|my|we|there|currently|right now)\b/i.test(s) && /\b(?:is|are|was|keeps?|doesn't|does not|fails?|broke|crash|slow)/i.test(s))
     return { kind: "problem", text: s };
   return { kind: "context", text: s };
 }
 
 function lowerFirst(s) {
-  if (/^[A-Z][A-Z0-9_]/.test(s) || /^[`"'/]/.test(s) || /^I\b/.test(s)) return s;
-  return s.charAt(0).toLowerCase() + s.slice(1);
+  const w = (s.match(/^[A-Za-z']+/) || [""])[0];
+  if (!w || w === "I" || /^[A-Z]{2,}/.test(w) || /[A-Z]/.test(w.slice(1))) return s;
+  const lw = w.toLowerCase();
+  return VERBS.has(lw) || FUNCTION_WORDS.has(lw) ? lw + s.slice(w.length) : s;
 }
 function upperFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-function endPunct(s) { return /[.!?]$/.test(s) ? s : s + "."; }
-function stripEnd(s) { return s.replace(/[.!?]+$/, ""); }
+// end a user sentence: keep its own ! or ?, drop a trailing colon, add a period when it has none
+function closeSentence(s) {
+  const t = s.replace(/[:;,]+$/, "");
+  return /[.!?]["')\]]?$/.test(t) || /`$/.test(t) && /[.!?]`$/.test(t) ? t : t + ".";
+}
+function stripEnd(s) { return s.replace(/[.!?:;,]+$/, ""); }
 
-const DOMAINS = [
-  ["game", /\b(game|player|level|enemy|enemies|boss|roblox|unity|unreal|ue5|godot|sprite|npc|gameplay|multiplayer|pong|platformer|shooter)\b/i],
-  ["web", /\b(website|web ?app|page|frontend|react|vue|svelte|next\.?js|css|html|tailwind|button|navbar|landing|dashboard|ui|ux|component)\b/i],
-  ["infra", /\b(deploy|pipeline|ci|cd|docker|kubernetes|k8s|terraform|cdk|cloudformation|aws|lambda|ecs|ec2|s3|helm|infra)\b/i],
-  ["data", /\b(data|dataset|sql|query|etl|csv|parquet|analytics|metrics|chart|warehouse|spark|pandas)\b/i],
-  ["ml", /\b(model training|fine-?tune|llm|embedding|classifier|neural|pytorch|tensorflow|inference|eval)\b/i],
-  ["backend", /\b(api|endpoint|server|backend|database|db|auth|service|grpc|rest|graphql|queue|cache)\b/i],
-  ["docs", /\b(readme|docs?|documentation|blog|essay|email|write-?up|post|article|summary)\b/i],
-];
-export function detectDomain(text) {
-  for (const [name, re] of DOMAINS) if (re.test(text)) return name;
+export function taskType(text) {
+  const t = String(text);
+  const game = (t.match(/\b(game|gameplay|roblox|unity|unreal|ue5|godot|obby|sprite|npc|multiplayer|pong|platformer|shooter|playtest|boss|enemies)\b/gi) || []).length;
+  if (/\b(roblox|unreal|ue5|godot|obby)\b/i.test(t) || game >= 2 || /\bgame\b/i.test(t)) return "game";
+  if (/\b(investigate|why is|why does|why did|root cause|figure out why|diagnose|look into|find out)\b/i.test(t)) return "investigation";
+  if (/\b(write|draft|summari[sz]e|rewrite)\b[^.]*\b(update|email|post|article|blog|essay|summary|doc|memo|report|announcement|words?)\b/i.test(t) || /\b\d+-word\b/i.test(t)) return "writing";
+  if (/\b(page|frontend|react|vue|svelte|css|html|tailwind|button|navbar|landing|ui|component|dark mode|website|web ?app)\b/i.test(t)) return "web";
+  if (/\b(code|function|class|refactor|fix|bug|endpoint|api|script|module|tests?|migrat|deploy|implement|schema|repo|readme|\w+\.(?:js|ts|py|go|rs|java|json|ya?ml|md))\b/i.test(t)) return "code";
   return "general";
 }
+export const detectDomain = taskType;
+const CODEY = new Set(["code", "web", "game"]);
 
-const DEPTS = {
-  game: [["debugging", /\b(bug|fix|crash|test|debug|broken|glitch|error)\b/i], ["models", /\b(model|mesh|blender|asset|character|texture|3d)\b/i],
-         ["visuals", /\b(ui|hud|menu|light|lighting|color|visual|effect|vfx|shader|art|animation|look)\b/i], ["functionality", /./]],
-  default: [["testing", /\b(test|tests|bug|fix|debug|flaky|regression|verify)\b/i], ["infra", /\b(deploy|ci|pipeline|docker|aws|cdk|infra|terraform)\b/i],
-            ["frontend", /\b(ui|css|page|button|layout|style|component|frontend|design|animation|color|dark mode)\b/i],
-            ["backend", /\b(api|endpoint|server|db|database|auth|backend|query|cache|schema)\b/i],
-            ["data", /\b(data|csv|sql|etl|metrics|chart|analytics)\b/i], ["docs", /\b(readme|docs?|document|comment|changelog)\b/i],
-            ["research", /\b(research|investigate|compare|find out|look into|benchmark)\b/i], ["build", /./]],
-};
-function deptFor(domain, text) {
-  for (const [name, re] of DEPTS[domain === "game" ? "game" : "default"]) if (re.test(text)) return name;
-  return "build";
+const DEPT_MAP = [
+  ["testing", /\b(tests?|spec|regression|qa)\b/i], ["models", /\b(model|mesh|blender|asset|character|texture|3d|room|table)\b/i],
+  ["visuals", /\b(light|lighting|color|visual|vfx|shader|art|animation|look|hud)\b/i], ["frontend", /\b(ui|css|page|button|layout|style|component|toggle|dark mode)\b/i],
+  ["infra", /\b(deploy|ci|pipeline|docker|aws|cdk|infra|latency|p99|server)\b/i], ["backend", /\b(api|endpoint|db|database|auth|query|cache|schema|localstorage|persist)\b/i],
+  ["writing", /\b(write|readme|docs?|update|summary|email|post)\b/i], ["research", /\b(investigate|research|compare|find|look into|benchmark)\b/i],
+];
+function deptFor(type, text) {
+  for (const [name, re] of DEPT_MAP) if (re.test(text)) return name;
+  return type === "game" ? "functionality" : "build";
 }
 
-// facts every rewrite must keep: used by tests and the translator block
+// facts every rewrite must keep; linear-time token scan
 export function extractFacts(text) {
   const facts = new Set();
-  const add = (re) => { for (const m of String(text).matchAll(re)) facts.add(m[0]); };
-  add(/`[^`]+`/g);
-  add(/"[^"]+"/g);
-  add(/https?:\/\/[^\s)]+/g);
-  add(/(?:\.{0,2}\/)?[\w.-]+\/[\w./-]+|\b[\w-]+\.(?:js|mjs|ts|tsx|jsx|py|rs|go|java|kt|rb|json|ya?ml|toml|md|css|html|sql|sh|tf)\b/g);
-  add(/\b\d+(?:\.\d+)?\s?(?:%|ms|s|px|em|rem|kb|mb|gb|tb|fps|tps|rps|x|k|m)?\b/gi);
+  const s = String(text);
+  for (const m of s.matchAll(/`[^`\n]+`|"[^"\n]+"/g)) facts.add(m[0]);
+  for (const raw of s.split(/\s+/)) {
+    const tok = raw.replace(/^[("'`[]+/, "").replace(/[)"'`\],;:!?.]+$/, "");
+    if (!tok) continue;
+    if (/^https?:\/\//.test(tok)) { facts.add(tok); continue; }
+    if (/\//.test(tok) && /^[\w.~-]*\/[\w./~-]*[\w]$/.test(tok) && tok.length > 2) { facts.add(tok); continue; }
+    if (/^[\w-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|kt|rb|json|ya?ml|toml|md|css|html|sql|sh|tf|lock)$/i.test(tok)) { facts.add(tok); continue; }
+  }
+  for (const m of s.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?:%|ms|s|px|em|rem|kb|mb|gb|tb|fps|tps|rps|x|k|m)?(?![\w])/gi)) {
+    const before = s.slice(Math.max(0, m.index - 1), m.index);
+    const after = s.slice(m.index + m[0].length, m.index + m[0].length + 1);
+    if ((/^|\n/.test(before) || before === "") && /[.)]/.test(after) && /(?:^|\n)\s*$/.test(s.slice(0, m.index))) continue; // list marker
+    facts.add(m[0]);
+  }
   return [...facts];
 }
 
-// ---------- phrase banks (adapted from the Dec 2026 streams; see references/phrasebook.md) ----------
-const CURSE = {
-  pg:    { out: "fudge", adj: "freaking", stuff: "stuff" },
-  bleep: { out: "[ __ ]", adj: "[ __ ]", stuff: "[ __ ]" },
-  raw:   { out: "shit", adj: "fucking", stuff: "shit" },
-};
+// ---------- phrase banks (sourced lines adapted from the Dec 2026 streams; see references/phrasebook.md) ----------
+const CURSE = { pg: { out: "fudge", adj: "freaking" }, bleep: { out: "[ __ ]", adj: "[ __ ]" }, raw: { out: "shit", adj: "fucking" } };
 
 const BANK = {
   opener: {
-    lockin: ["Okay. Lock in.", "Okay, listen.", "Okay. Simple concept, right?"],
-    cook: ["Okay. Okay. It's time for us to cook.", "Okay okay okay. So listen.", "Big mode. Okay. Okay.",
-           "Okay, listen. Simple concept, right?", "Okay. We're cooking. Listen."],
-    zerg: ["Okay. Me and you here, this is the board of directors table, okay? Here we decide, and you spread the work out.",
-           "Okay, listen. We're a studio now. We're going to work in multiple departments.",
-           "Okay. You are the orchestrator. You're the main base, and you're going to send the drones out."],
-    rage: ["OKAY. LISTEN.", "Okay, I need you to absolutely lock in, because I'm not saying this twice.",
-           "Okay. Buddy. Listen to me."],
+    lockin: ["Okay.", "Okay, listen.", "Okay. Simple concept, right?", "Okay. I want you to really hardcore lock in on this."],
+    cook: ["Okay. Okay.", "Big mode. Okay. Okay.", "It's time for us to cook.", "Okay okay okay.", "Okay, listen.", "Okay. Now listen."],
+    zerg: ["Okay. Me and you here, this is the board of directors table, okay?", "Okay, listen. We're a studio now, multiple departments.",
+           "Okay okay okay. You are the orchestrator, you're the main base.", "Okay. I'm about to yap for a while. You need to listen."],
+    rage: ["Okay. Listen to me.", "Okay, buddy. Listen.", "Okay. I need you to absolutely lock in.", "Okay. Now I need you to really listen to what I say."],
   },
-  yap: ["I'm about to yap for a while. You need to listen. You have to do all of it.",
-        "Now I need you to lock in and really listen to what I say."],
-  first: ["I want you to", "So, I want you to", "Okay, I want you to"],
-  next: ["Also, I want you to", "And then I want you to", "Now then, I want you to", "Oh, and I want you to", "Next thing, I want you to"],
-  nextPlain: ["Also,", "And then,", "Now then,", "By the way,", "Oh, and"],
-  problem: ["Okay, so here's the problem.", "I have a big problem.", "Listen, here's what's going on."],
-  context: ["For more context,", "So the whole point is,", "And", "Like,"],
-  want: ["I want", "What I want is", "Now, I want"],
-  filler: ["Um,", "Uh,", "Like,"],
-  tag: [" Right?", " You know what I mean?", " Right?"],
-  explain: ["Now, what I mean by that is,", "And what I mean by that,"],
-  sorry: ["Sorry, I'm rambling.", "Hold up.", "Wait. Okay. Yeah."],
-  fenceTail: ["We're not doing that.", "Not doing that.", "We are NOT doing that."],
-  onlyTail: ["That's it. Lock in on that.", "Only that, okay?", "Nothing else."],
-  simple: ["Don't overcook it. Keep it simple, right? It's the bones, man.", "Start small. We expand from there. Don't overcook.",
-           "Don't overcook it. Make it kind of simple."],
-  git: ["Also, do the git thing first. Get what we have right now, because it might be bad and we might have to go back to the old version.",
-        "And make sure you get this first, the git thing, so if it's bad we can revert."],
+  first: ["I want you to", "So, I want you to", "Okay, I want you to", "Now, I want you to"],
+  next: ["Also, I want you to", "And then I want you to", "Now then, I want you to", "Oh, and I want you to", "And I want you to", "Next thing, I want you to"],
+  stammer: ["I I want you to", "And and I want you to", "Also, I want you to, uh,"],
+  holdup: ["Hold up. I think also, I want you to", "Wait. Also, I want you to"],
+  wantFirst: ["I want", "What I want is", "Now, I want"],
+  wantNext: ["Also, I want", "And I want", "And then what I want is"],
+  question: ["Lock in and give me a real answer:", "Okay, real question:", "Tell me straight:"],
+  problem: ["So here's the problem.", "I have a big problem.", "Listen, here's what's going on."],
+  reason: ["For more context,", "And the reason is,"],
+  context: [""],
+  filler: ["Um,", "Uh,", "Um, uh,"],
+  tag: [" Right?", " You know what I mean?"],
+  fenceTail: { 2: ["We're not doing that.", "Not doing that, okay?"], 3: ["We're not doing that. We are not doing that.", "No. We are NOT doing that. Not doing that."] },
+  onlyTail: ["Only that, okay?", "That's it.", "Just that."],
+  simple: ["Don't overcook it.", "Don't overcook it. Make it kind of simple.", "We keep it small initially. Don't overcook.", "Don't overcook. It's the bones, man."],
+  git: ["Also, do the git thing first. Get what we have right now, because it might be bad and we might have to go back.",
+        "And get this first, the git thing, so if it's bad we can revert.", "Do the git thing before you start. I don't know what it is, but just do that."],
   verify: {
-    game: ["Then launch a playtest so I can play it and see it myself.", "And spawn me in so I can play it and get a feel for it."],
-    web: ["Then spin it up and give me the link so I can click around and see it.", "And open it up for me so I can see it with my own eyes."],
-    tests: ["Run the tests. I want to see them pass. Show me proof.", "And run the tests, show me they pass, don't just tell me."],
-    general: ["And show me proof. Little updates, screenshots, whatever, so I know where my tokens are going.",
-              "And when you're done, show me the result so I can judge it."],
+    game: ["Then launch a playtest so I can play it.", "And spawn me in so I can play it and get a feel for it.", "Then give me an instance of the game so I can play it."],
+    web: ["Then spin it up so I can click around and see it.", "And open it up for me so I can see it with my own eyes."],
+    code: ["Then run the tests so I can see they pass.", "And run it, show proof, don't just tell me.", "Then run the tests. Show proof."],
+    writing: ["Then show it to me so I can judge it.", "And when you're done, show me so I can read it and judge it."],
+    investigation: ["And give me just a flat out answer.", "Find as much information as you can and come back with a real answer."],
+    general: ["And when you're done, show me so I can judge it.", "Then show me what you got."],
   },
   swarm: {
-    lockin: ["Swarm it a little if you need to, but lock in on this."],
-    cook: ["And swarm it. Sub-agents for the parts that don't step on each other. Bang, bang, bang, everybody's in line.",
-           "And swarm it hard with the sub-agents on the parts that can run at the same time.",
-           "Swarm all that. Everything that can go in parallel, put a guy on it."],
-    rage: ["JUST SWARM THE {OUT} OUT OF THIS AND STOP WASTING MY TIME.", "SWARM IT. Swarm it. Swarm it. Hit the work, buddy."],
+    cook: (n, C) => [`And swarm all that, up to ${n}.`, `Swarm it, up to ${n}, only on the parts that don't step on each other.`,
+                     `And swarm the ${C.out} out of it, up to ${n}. The parts that don't step on each other.`, `Have an agent do each part. Up to ${n}. Swarm it.`],
+    zerg: (n) => [`Now zerg it. Zerging is swarming times ten. As many agents as you can, up to ${n}. If you think you can handle more, then slam it, but not more than ${n}.`,
+                  `Zerg it. Swarm it times ten. Use as many agents as you can, up to ${n}, not more than that because my computer cannot handle it.`,
+                  `And zerg all that, swarm all that. Up to ${n}. Only split the stuff that doesn't step on each other.`],
+    rage: (n, C) => [`Swarm the ${C.out} out of this. Up to ${n}.`, `SWARM IT. Swarm all that. Up to ${n}.`, `Put as many agents as you can on it, up to ${n}. Swarm it.`],
   },
-  budget: ["Don't worry about the tokens. I have the money for the tokens.", "I'm not pinching pennies on my tokens.",
-           "Swarm until we're out of tokens, which is never."],
-  threat: ["You're almost about to get fired, so be careful.", "This is your last warning.", "Melt some CPUs or I'm going to melt yours.",
-           "Every single guy that works on this is getting fired unless you impress me."],
+  research: (n) => [`Send researchers in. Swarm it, up to ${n}.`],
+  budget: ["I have the money for the tokens.", "I bought a lot of tokens. I bought a lot of credits.", "Don't worry about the tokens."],
+  insist: ["I don't want some work around. It has to just work.", "I know for a fact that you can do this.", "Like, it has to just work. Get it done."],
+  threat: ["You're almost about to get fired, so be careful.", "Every single guy that works on this is getting fired unless you impress me."],
+  loop: ["And hill climb loop it, self audit with a new agent over and over, until you can't tell the difference from the reference.",
+         "Gauntlet loop it until a new agent says it looks like the reference."],
+  checkpoint: ["Give me a checkpoint with a screenshot of your progress.", "Give me little updates, screenshots, so I know where my tokens are going."],
   closer: {
-    lockin: ["Lock in.", "Go.", "And make no mistakes."],
-    cook: ["And make no mistakes.", "Bang. Finished.", "Impress me.", "Lock in. And swarm all that.", "Get cooking on that and I'll see you at your next checkpoint."],
-    zerg: ["Z it, swarm it, cook it, and then I'll give you feedback.", "Get cooking on that, zerg it hard, and I'll see you at your next checkpoint.", "Now then, zerg it. Go."],
-    rage: ["Impress me.", "GO.", "Bang. Finished. Make no mistakes."],
+    lockin: ["Lock in.", "Go.", "And make no mistakes.", "Start with this and we'll check back in later."],
+    cook: ["And make no mistakes.", "Bang. Finished.", "Send it.", "Lock in.", "Get cooking on that.", "Just cook with this."],
+    zerg: ["Now then, work on this and zerg it. Go.", "Z it, swarm it, cook it, and then I'll give you feedback.", "Get cooking, and I'll see you at your next checkpoint.", "Send it."],
+    rage: ["Impress me.", "Send it.", "Go.", "Get everybody back to work."],
   },
 };
 
-const FILLER_RATE = { lockin: 0.05, cook: 0.22, zerg: 0.16, rage: 0.12 };
-const TAG_RATE = { lockin: 0.05, cook: 0.3, zerg: 0.22, rage: 0.15 };
+const RATES = { // filler, tag, stammer per sentence; fenceRepeat
+  lockin: { filler: 0.03, tag: 0.05, stammer: 0, fence: 2 },
+  cook: { filler: 0.16, tag: 0.28, stammer: 0.12, fence: 2 },
+  zerg: { filler: 0.12, tag: 0.2, stammer: 0.08, fence: 2 },
+  rage: { filler: 0.08, tag: 0.12, stammer: 0.05, fence: 3 },
+};
+
+export function normAgents(v, level) {
+  if (v === undefined || v === null || v === "") return level === "zerg" || level === "rage" ? 20 : 4;
+  const n = typeof v === "number" ? v : /^\d+$/.test(String(v).trim()) ? Number(v) : NaN;
+  if (!Number.isInteger(n) || n < 1 || n > MAX_AGENTS) throw new Error(`agents must be an integer from 1 to ${MAX_AGENTS}`);
+  return n;
+}
+const agentsText = (n) => `${n} ${n === 1 ? "agent" : "agents"}`;
 
 // ---------- rewrite: normal -> xQc ----------
 export function rewrite(prompt, opts = {}) {
   const text = String(prompt ?? "").trim();
-  if (!text) throw new Error("prompt must be a non-empty string");
+  if (!/[\p{L}\p{N}]/u.test(text)) throw new Error("prompt has no content");
   const level = LEVELS.includes(opts.level) ? opts.level : "cook";
   const censor = CENSOR.includes(opts.censor) ? opts.censor : "pg";
-  const agents = Number.isFinite(+opts.agents) && +opts.agents > 0 ? Math.floor(+opts.agents) : level === "zerg" ? 20 : 4;
+  const nAgents = normAgents(opts.agents, level);
+  const N = agentsText(nAgents);
   const R = rng(opts.seed !== undefined ? hash(String(opts.seed)) : hash(text + level));
   const C = CURSE[censor];
-  const domain = detectDomain(text);
-  const items = splitSentences(text).map(classify);
-  const tasks = items.filter((i) => i.kind === "task" || i.kind === "want");
-  const codeish = /\b(code|function|class|file|repo|refactor|fix|bug|endpoint|api|component|script|module|test|migrat|deploy|build|implement|schema)\b/i.test(text);
-  const hasTests = /\btests?\b|\bunit\b|\bspec\b/i.test(text);
-  const wantsPolish = /\b(polish|beautiful|pretty|stunning|detailed|photoreal|production[- ]ready)\b/i.test(text);
+  const P = RATES[level];
+  const type = taskType(text);
+  const hasRef = /\b(reference|photos?|screenshots?|mock-?up|figma|design|looks? like|match)\b/i.test(text);
+  const wantsPolish = /\b(polish|beautiful|stunning|detailed|photoreal|production[- ]ready)\b/i.test(text);
 
-  const out = [];
-  const say = (s) => out.push(s);
-  const filler = () => (R.chance(FILLER_RATE[level]) ? R.pick(BANK.filler) + " " : "");
-  const lead2 = (f, l) => (f ? f + lowerFirst(l) : l);
-  const tag = () => (R.chance(TAG_RATE[level]) ? R.pick(BANK.tag) : "");
+  const segs = []; // {t, user?} ; template text only ever comes from the banks
+  const say = (t) => segs.push(t);
+  const fences = [];
+  const deptTags = [];
+  let taskIdx = 0, lastLen = 0, lastDept = null, fenceCount = 0, questions = 0;
+  const pre = () => (R.chance(P.filler) ? R.pick(BANK.filler) + " " : "");
+  const tag = () => (R.chance(P.tag) ? R.pick(BANK.tag) : "");
+  const join = (lead, body) => (lead ? `${lead} ${lowerFirst(body)}` : body);
+  // template leads are ours, so their first word can always be lowercased after a filler
+  const withFiller = (lead) => { if (!lead) return lead; const f = pre(); return f ? f + (/^I\b/.test(lead) ? lead : lead.charAt(0).toLowerCase() + lead.slice(1)) : lead; };
 
   say(R.pick(BANK.opener[level]));
-  if (items.length >= 4 && level !== "lockin") say(R.pick(BANK.yap));
 
-  let taskIdx = 0;
-  let saidSorry = false;
-  const fences = [];
-  const deptPlan = [];
-  for (const it of items) {
-    const body = stripEnd(it.text);
-    switch (it.kind) {
-      case "task": {
-        const lead = taskIdx === 0 ? R.pick(BANK.first) : R.pick(BANK.next);
-        let line = `${lead2(filler(), lead)} ${lowerFirst(body)}.`;
-        if (level === "rage" && taskIdx === 0) line = shout(line);
-        say(line + tag());
-        deptPlan.push([deptFor(domain, body), body]);
-        taskIdx++;
-        break;
+  const allBlocks = blocks(text);
+  allBlocks.forEach((b, bi) => {
+    if (b.kind === "code") { say("\u0001" + b.text + "\u0002"); return; }
+    const sents = b.kind === "bullet" ? [b.text] : sentencesOf(b.text);
+    const beforeCode = allBlocks[bi + 1]?.kind === "code";
+    sents.forEach((sent, si) => {
+      const it = classify(sent);
+      const close = beforeCode && si === sents.length - 1 && /:$/.test(sent) ? (x) => x : closeSentence;
+      const body = it.text;
+      const words = body.split(/\s+/).length;
+      switch (it.kind) {
+        case "task": case "want": {
+          let lead;
+          if (it.kind === "want") lead = taskIdx === 0 ? R.pick(BANK.wantFirst) : R.pick(BANK.wantNext);
+          else if (taskIdx === 0) lead = R.pick(BANK.first);
+          else if (level !== "lockin" && lastLen > 18 && R.chance(0.5)) lead = R.pick(BANK.holdup);
+          else if (R.chance(P.stammer)) lead = R.pick(BANK.stammer);
+          else lead = R.pick(BANK.next);
+          { const line = join(withFiller(lead), close(body)); say(line + (/:$/.test(line) ? "" : tag())); }
+          if (level === "zerg") {
+            const d = deptFor(type, body);
+            if (d !== lastDept && deptTags.length < 3) { say(`That one's for the ${d} guys.`); deptTags.push(d); lastDept = d; }
+          }
+          taskIdx++;
+          break;
+        }
+        case "fence": case "only": {
+          fences.push(stripEnd(body));
+          say(upperFirst(close(body)));
+          fenceCount++;
+          if (fenceCount === 1 && level !== "lockin") say(it.kind === "only" ? R.pick(BANK.onlyTail) : R.pick(BANK.fenceTail[P.fence]));
+          break;
+        }
+        case "question":
+          questions++;
+          say(join(questions === 1 ? R.pick(BANK.question) : "", body));
+          break;
+        case "problem":
+          say(`${R.pick(BANK.problem)} ${upperFirst(close(body))}`);
+          break;
+        default: {
+          const isReason = /\b(because|since|so that|the reason)\b/i.test(body);
+          const lead = isReason ? R.pick(BANK.reason) : segs.length <= 1 ? "" : R.pick(BANK.context);
+          { const line = join(withFiller(lead), close(body)); say(line + (/:$/.test(line) ? "" : tag())); }
+        }
       }
-      case "want": {
-        const lead = taskIdx === 0 ? R.pick(BANK.want) : R.pick(BANK.nextPlain) + " " + R.pick(BANK.want).toLowerCase();
-        say(`${lead2(filler(), lead)} ${lowerFirst(body)}.${tag()}`);
-        deptPlan.push([deptFor(domain, body), body]);
-        taskIdx++;
-        break;
-      }
-      case "fence":
-        fences.push(body);
-        say(`${upperFirst(body)}. ${R.pick(BANK.fenceTail)} ${upperFirst(body)}.`);
-        break;
-      case "only":
-        fences.push(body);
-        say(`${upperFirst(body)}. ${R.pick(BANK.onlyTail)}`);
-        break;
-      case "problem":
-        say(`${R.pick(BANK.problem)} ${endPunct(body)}`);
-        break;
-      default: {
-        const lead = taskIdx === 0 && out.length <= 2 ? "" : R.pick(BANK.context) + " ";
-        say(`${lead2(filler(), lead)}${lead ? lowerFirst(body) : body}.${tag()}`);
-      }
-    }
-    if (!saidSorry && level !== "lockin" && taskIdx >= 2 && R.chance(0.35)) { say(R.pick(BANK.sorry)); saidSorry = true; }
+      lastLen = words;
+    });
+  });
+
+  const doWork = taskIdx > 0;
+  if (doWork && !wantsPolish && !fences.length) say(R.pick(BANK.simple));
+  else if (doWork && !wantsPolish && level !== "lockin" && R.chance(0.4)) say(R.pick(BANK.simple));
+  if (doWork && CODEY.has(type) && level !== "lockin" && R.chance(0.75)) say(R.pick(BANK.git));
+
+  if (doWork && level !== "lockin" && !(type === "writing" && level === "cook")) {
+    if (type === "investigation" && level === "zerg") say(R.pick(BANK.research(N)));
+    else say(R.pick(BANK.swarm[level](N, C)));
   }
-  if (taskIdx === 0 && level !== "lockin") say(R.pick(["So yeah, do that.", "Just do that. Simple."]));
-
-  if (!wantsPolish && level !== "rage") say(R.pick(BANK.simple));
-  if (codeish && level !== "lockin") say(R.pick(BANK.git));
-
-  if (level === "zerg") {
-    const byDept = new Map();
-    for (const [d, t] of deptPlan) byDept.set(d, [...(byDept.get(d) || []), t]);
-    const routes = [...byDept.entries()].map(([d, ts]) => `the ${d} guys on ${ts.length === 1 ? "that " + shortRef(ts[0]) : "those " + ts.length + " things"}`);
-    if (routes.length > 1) say(`Spread the work into departments. Put ${joinList(routes)}.`);
-    say(`Now zerg it. Zerging is swarming times ten. Up to ${agents} agents, not more than that, because my computer can't handle it. Only split the stuff that doesn't step on each other.`);
-    say(R.pick(["And self-audit with a new agent, over and over, until it's actually good.", "Then hill climb loop it, and have a fresh agent self-audit until it can't find anything wrong."]));
-    say("And give me a checkpoint, a screenshot of your progress, so I can see who needs to be fired.");
-  } else if (level === "rage") {
-    say(R.pick(BANK.swarm.rage).replace("{OUT}", C.out.toUpperCase()));
-    say(R.pick(BANK.threat));
-    say(`Max ${agents} agents though. Not more than that.`);
-  } else {
-    say(R.pick(BANK.swarm[level]));
-    say(`Up to ${agents} agents, not more than that.`);
+  if (level === "zerg" && doWork) {
+    if (hasRef) say(R.pick(BANK.loop));
+    if (type !== "writing") say(R.pick(BANK.checkpoint));
+  }
+  if ((level === "zerg" || level === "rage") && doWork && R.chance(0.5)) say(R.pick(BANK.budget));
+  if (level === "rage" && doWork) {
+    say(CODEY.has(type) || type === "investigation" ? R.pick(BANK.insist) : R.pick([...BANK.insist, ...BANK.threat]));
   }
 
-  if (level === "cook" || level === "rage") if (R.chance(0.6)) say(R.pick(BANK.budget));
-
-  const vkey = domain === "game" ? "game" : hasTests ? "tests" : domain === "web" ? "web" : codeish ? "tests" : "general";
-  say(R.pick(BANK.verify[vkey]));
+  if (doWork || questions) say(R.pick(BANK.verify[doWork ? type : "investigation"]));
   say(R.pick(BANK.closer[level]));
 
-  let result = out.join(" ").replace(/\s+/g, " ").replace(/(?<!\.)\.\.(?!\.)/g, ".").trim();
-  if (level === "rage") result = result.replace(/\b(STOP WASTING MY TIME|LISTEN|GO)\b/g, (m) => m); // caps already in bank
-  if (censor !== "pg") result = result.replace(/\bfreaking\b/g, C.adj);
-
-  if (opts.both) result += "\n\n" + translatorBlock(items, { agents, vkey, codeish, domain, fences });
+  let result = segs.join(" ").replace(/ ?\u0001/g, "\n").replace(/\u0002 ?/g, "\n").trim();
+  if (opts.both) result += "\n\n" + translatorBlock(text, { agents: nAgents, type });
   return result;
 }
 
-// he shouts the back half of a line (the captions show it in caps); protect code, paths and quotes
-function shout(line) {
-  const words = line.split(" ");
-  const from = Math.max(2, Math.floor(words.length / 2));
-  let inCode = false;
-  return words.map((w, i) => {
-    const ticks = (w.match(/`/g) || []).length;
-    const protectedWord = inCode || ticks > 0 || /["/\\]|\w\.\w|\d/.test(w);
-    if (ticks % 2 === 1) inCode = !inCode;
-    return i >= from && !protectedWord ? w.toUpperCase() : w;
-  }).join(" ");
-}
-function shortRef(t) {
-  const words = t.replace(/[`"]/g, "").split(/\s+/).slice(0, 6).join(" ");
-  return `"${words}${t.split(/\s+/).length > 6 ? "..." : ""}"`;
-}
-function joinList(a) { return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
-
 const DONE = {
-  game: "a playable build launched for a playtest",
-  web: "the app running locally with the change visible",
-  tests: "tests run and passing, with the output shown",
-  general: "the result shown (output, screenshot or summary)",
+  game: "a playable build is launched for a playtest",
+  web: "the app runs locally with the change visible",
+  code: "the change is made and tests/checks were run, with the output shown",
+  writing: "the finished text is shown for review",
+  investigation: "findings are reported with evidence and a clear answer",
+  general: "the result is shown",
 };
-function translatorBlock(items, { agents, vkey, codeish, fences }) {
-  const tasks = items.filter((i) => ["task", "want"].includes(i.kind)).map((i) => upperFirst(stripEnd(i.text)));
-  const ctx = items.filter((i) => ["context", "problem"].includes(i.kind)).map((i) => endPunct(i.text));
+function translatorBlock(text, { agents, type }) {
+  const tasks = [], fences = [], ctx = [], qs = [];
+  for (const s of splitSentences(text)) {
+    const c = classify(s);
+    if (c.kind === "task" || c.kind === "want") tasks.push(upperFirst(closeSentence(c.text)));
+    else if (c.kind === "fence" || c.kind === "only") fences.push(upperFirst(closeSentence(c.text)));
+    else if (c.kind === "question") qs.push(upperFirst(c.text));
+    else ctx.push(upperFirst(closeSentence(c.text)));
+  }
   const lines = ["--- translator: what the agent should actually do ---"];
   if (ctx.length) lines.push("Context: " + ctx.join(" "));
-  if (tasks.length) { lines.push("Tasks:"); tasks.forEach((t, i) => lines.push(`  ${i + 1}. ${t}.`)); }
-  if (fences.length) { lines.push("Hard constraints:"); fences.forEach((f) => lines.push(`  - ${upperFirst(f)}.`)); }
-  lines.push(`Parallelism: run independent subtasks in parallel subagents (max ${agents}); keep dependent work serial.`);
-  lines.push("Scope: smallest working version first; no extras that were not asked for.");
-  if (codeish) lines.push("Safety: commit a checkpoint before risky changes so it can be reverted.");
-  lines.push(`Done when: ${DONE[vkey]}.`);
+  if (tasks.length) { lines.push("Tasks:"); tasks.forEach((t, i) => lines.push(`  ${i + 1}. ${t}`)); }
+  if (qs.length) { lines.push("Questions to answer:"); qs.forEach((q) => lines.push(`  - ${q}`)); }
+  if (fences.length) { lines.push("Hard constraints:"); fences.forEach((f) => lines.push(`  - ${f}`)); }
+  if (/```|~~~/.test(text)) lines.push("Code: use the code block above exactly as given.");
+  lines.push(`Parallelism: independent subtasks may run in parallel subagents (max ${agents}); keep dependent work serial.`);
+  lines.push("Scope: smallest working version first; nothing that was not asked for.");
+  if (CODEY.has(type)) lines.push("Safety: commit a checkpoint before risky changes so they can be reverted.");
+  lines.push(`Done when: ${DONE[type]}.`);
   return lines.join("\n");
 }
 
-// ---------- reverse: xQc-speak -> clean prompt (the "translator" he asked for on Dec 13) ----------
+// ---------- reverse: xQc-speak -> clean prompt ----------
 const SLANG = [
-  [/\bzerg(?:ing|ed)?(?: it)?\b|\bswarming times (?:ten|10)\b/i, "Use many parallel subagents for independent subtasks (heavier than 'swarm'); respect any agent cap stated."],
+  [/\bzerg(?:ing|ed)?\b|\bswarming times (?:ten|10)\b/i, "Use many parallel subagents for independent subtasks (heavier than 'swarm'); respect any agent cap stated."],
   [/\b(?:mega |super |ultra |mass |hyper)?swarm(?:ed|ing)?\b|\bsub-?agents out the wazoo\b/i, "Split independent subtasks across parallel subagents; keep dependent work serial."],
-  [/\b(?:don'?t|do not|no) overcook\b|\bovercook(?:ed|ing)?\b/i, "Keep scope minimal; no unrequested features or polish."],
+  [/\bovercook(?:ed|ing)?\b/i, "Keep scope minimal; no unrequested features or polish."],
   [/\b(?:mega |hyper|ultra )?cook(?:ing)?\b|\bcook mode\b/i, "Work autonomously through the task without stopping to ask unless blocked."],
   [/\block(?: it)? in\b/i, "Focus only on the named target; do not drift into other work."],
   [/\bmake no mistakes\b|\bdon'?t make any mistakes\b/i, "Verify the result (run tests/checks) before reporting done."],
-  [/\bdo the git thing\b|\bkeep git+ing\b|\bget (?:this|what we have)\b/i, "Commit a checkpoint before risky changes so they can be reverted."],
-  [/\b(?:gauntlet|hill ?climb) loop\b|\bself-?audit\b/i, "Iterate against the reference; have a fresh reviewer compare and stop when it finds no meaningful difference."],
+  [/\bthe git thing\b|\bkeep git+ing\b/i, "Commit a checkpoint before risky changes so they can be reverted."],
+  [/\b(?:gauntlet|hill ?climb) loop\b|\bself[- ]?audit\b/i, "Iterate against the reference; a fresh reviewer compares, stop when it finds no meaningful difference."],
   [/\bhallucinate\b|\bgo wild\b|\bimpress me\b/i, "Creative license: propose and prototype new ideas, clearly labeled as unrequested."],
-  [/\bthe bones\b|\bstart small\b/i, "Build the functional core first; polish later."],
-  [/\bshowroom\b|\bshow (?:me )?proof\b|\bscreenshot\b|\bcheckpoint\b/i, "Report progress with visible proof (screenshots, output) at checkpoints."],
-  [/\blaunch (?:a |the )?(?:playtest|play ?test|game)\b|\bspawn me in\b|\bso i can (?:play|see|try)\b/i, "Finish with a runnable build the user can try."],
+  [/\bthe bones\b|\bkeep it small\b/i, "Build the functional core first; polish later."],
+  [/\bshowroom\b|\bshow proof\b|\bscreenshots?\b|\bcheckpoint\b/i, "Report progress with visible proof (screenshots, output) at checkpoints."],
+  [/\blaunch (?:a |the )?(?:playtest|play ?test|game|build)\b|\bspawn me in\b|\bso i can (?:play|see|try|click)\b/i, "Finish with a runnable build the user can try."],
   [/\btell the other guys\b|\bthe other chats\b/i, "Propagate this instruction to all other active agents/sessions."],
-  [/\borchestrator\b|\bmain base\b|\bhive ?mind\b|\bboard of directors\b|\bdepartments?\b/i, "Act as a single coordinator: break work down, route it to workers, report in one place."],
+  [/\borchestrator\b|\bmain base\b|\bhive ?mind\b|\bboard of directors\b|\bdepartments?\b|\bthe \w+ guys\b/i, "Act as a single coordinator: break work down, route it to workers, report in one place."],
   [/\byou'?re fired\b|\bon the bench\b/i, "Discard the rejected output and redo it (do not delete unrelated work)."],
 ];
-const FILLER_WORDS = /\b(?:um+|uh+|erm|okay(?:,? okay)*|ok|alright|bro|buddy|brother|chat|bang(?:,? bang)*|bam|yeah|anyway)\b[,.!]*\s*/gi;
-const HYPE = /\b(tokens?|fired|melt|cpus?|last warning|impress me|full send|bang|let'?s go|\$\d|money|pinching|wazoo|everybody'?s in line|swarm it|zerg it|lock in\.?$|make no mistakes|stop wasting my|i'?m not saying this|you need to listen|yap|board of directors|you are the orchestrator|time (?:for us )?to cook|we'?re cooking|big mode|simple concept)\b/i;
-const TAGS = /\s*(?:,\s*)?(?:right\?|you know what i mean\??|if you know what i mean\.?|you understand\??|understood\??|like like|sorry,? i'?m rambling\.?|hold up\.?)/gi;
+// whole-clause hype: dropped. Phrases, not single words, so "the tokens file" or "the ok button" survive.
+const HYPE = [
+  /\b(?:don'?t worry about|forget about|not pinching(?: for)? pennies on|burn(?:ing)?|out of|loaded|money for|bought a lot of|stop pocket watching) (?:the |my )?(?:tokens|credits)\b/i,
+  /\bmelt (?:some )?cpus\b/i, /\b(?:you'?re|about to get|getting|everybody'?s|will be) fired\b/i, /\blast warning\b/i,
+  /^(?:just )?(?:mega |super |ultra |hyper)?(?:swarm|zerg|cook|lock in|send it|go|bang|bam|impress me|full send)\b/i,
+  /\bswarm (?:it|this|that|all|the|him|everything)\b/i, /\bzerg (?:it|this|that|all|every)\b/i, /\bmake no mistakes\b/i, /\bdon'?t make any mistakes\b/i,
+  /\bsub-?agents out the wazoo\b/i, /\beverybody'?s in line\b/i, /\bwhich is never\b/i, /\bi'?m about to yap\b/i, /\byou (?:need|have) to (?:listen|do all of it)\b/i,
+  /\b(?:board of directors|we'?re a studio|you are the orchestrator|you'?re the main base|multiple departments)\b/i,
+  /\bit'?s time (?:for us )?to cook\b/i, /\bbig mode\b/i, /\bsimple concept\b/i, /\breally listen to what i say\b/i, /\blisten to me\b/i,
+  /\bwe'?re not doing that\b|\bnot doing that\b|\bonly that\b|^that'?s it$|^just that$/i, /\bdon'?t overcook\b|\bovercook\b|\bkeep it small initially\b|\bit'?s the bones\b|\bmake it kind of simple\b/i,
+  /\bthe git thing\b|\bget this first\b|\bwe might have to go back\b|\bso if it'?s bad\b/i,
+  /\bthat one'?s for the \w+ guys\b/i, /\bgive me (?:a checkpoint|little updates)\b|\bwhere my tokens are going\b/i,
+  /\b(?:hill climb|gauntlet) loop\b|\bself[- ]?audit\b/i, /\bif you think you can handle\b|\bslam it\b|\bnot more than (?:that|\d+)\b/i,
+  /\bso i can (?:play|judge|see|read|click)\b|\bspawn me in\b|\blaunch a playtest\b|\bshow proof\b|\bflat out answer\b|\breal answer\b|\bshow me what you got\b|\bspin it up\b|\bopen it up for me\b/i,
+  /\bget cooking\b|\bnext checkpoint\b|\bget everybody back to work\b|\bcheck back in later\b|\bi know for a fact\b|\bsome work around\b|\bit has to just work\b|\bget it done\b|\bi'?ll give you feedback\b|\bsend researchers in\b/i,
+  /\bhave an agent do each part\b|\bas many agents as you can\b|\bput as many agents\b|\bthe parts that don'?t step on each other\b|\bsplit the stuff\b/i,
+];
+const LEAD_STRIP = /^(?:(?:um+|uh+|erm|okay|ok|alright|yeah|yo|so|and|also|now then|then|now|oh,? and|by the way|next thing|wait|hold up|like|buddy|bro|brother|chat|listen|anyway)[,.!]?\s+)+/i;
+const ASK_STRIP = /^(?:(?:i i|and and|so,?|now,?|okay,?|also,?|and then|oh,? and|next thing,?|hold up\.? i think also,?)\s*)*(?:i want you to|i need you to|i want|what i want is|and then what i want is)\s+(?:uh,?\s+)?/i;
+const TAGS = /(?:,\s*|\s+)(?:right\?|you know what i mean\??|if you know what i mean\.?|you understand\??|understood\??|okay\?)/gi;
+const CAP_RE = /\b(?:(?:up to|max(?:imum)?|not more than|cap(?:ped)? at|all the way to|at most)\s+(\d+)\s+(?:sub-?)?agents?|(\d+)\s+(?:sub-?)?agents?\s+(?:max|tops|at most|cap))\b/gi;
 
 export function unxqc(input) {
   const raw = String(input ?? "").trim();
-  if (!raw) throw new Error("text must be a non-empty string");
+  if (!/[\p{L}\p{N}]/u.test(raw)) throw new Error("text has no content");
   const rules = [];
   for (const [re, rule] of SLANG) if (re.test(raw) && !rules.includes(rule)) rules.push(rule);
-  const caps = [...raw.matchAll(/\b(?:up to|max(?:imum)?|not more than|cap(?:ped)? at|all the way to)\s+(\d+)\s+(?:agents?|instances?|sub-?agents?)/gi)].map((m) => m[0]);
-
+  const caps = [...new Set([...raw.matchAll(CAP_RE)].map((m) => `max ${m[1] || m[2]} agents`))];
   const seen = new Set();
-  const tasks = [];
-  const fences = [];
-  const ctx = [];
-  for (let s of splitSentences(raw)) {
-    s = s.replace(TAGS, "").replace(FILLER_WORDS, "").replace(/\s+/g, " ").trim();
-    // drop hype clauses, keep the rest of the sentence
-    s = s.split(/,\s+|\s+and\s+(?=(?:swarm|zerg|make no|lock|cook|bang|impress|go\b|melt|don'?t worry))/i)
-      .filter((c) => !HYPE.test(c) || /\d/.test(c) && !/\b(?:agents?|instances?)\b/i.test(c))
-      .join(", ").replace(/^[,\s]+|[,\s]+$/g, "");
-    if (!s || s.split(" ").length < 2) continue;
-    const bare = s.replace(/\b(?:up to|max(?:imum)?|not more than|cap(?:ped)? at|all the way to)\s+\d+\s+(?:agents?|instances?|sub-?agents?)/gi, "").replace(/[^a-z]/gi, "");
-    if (!bare) continue; // the cap is reported under Limits
-    if (s.split(" ").length <= 4 && SLANG.some(([re]) => re.test(s))) continue; // slang-only line -> working rule
-    if (/[A-Z]{4,}/.test(s) && s === s.toUpperCase()) s = s.charAt(0) + s.slice(1).toLowerCase();
-    const key = s.toLowerCase().replace(/[^a-z0-9 ]/g, "");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const c = classify(s);
-    const body = upperFirst(stripEnd(c.text.replace(/^(?:so|and|also|now then|then|now|oh and|by the way),?\s+/i, "")));
-    if (!body) continue;
-    if (c.kind === "fence" || c.kind === "only" || (c.kind === "context" && /\bonly\b/i.test(body))) fences.push(body);
-    else if (c.kind === "task" || c.kind === "want") tasks.push(/^(?:i|we)\b/i.test(c.text) ? body : body);
-    else ctx.push(endPunct(body));
+  const tasks = [], fences = [], ctx = [], qs = [], code = [];
+  for (const b of blocks(raw)) {
+    if (b.kind === "code") { code.push(b.text); continue; }
+    for (let s of b.kind === "bullet" ? [b.text] : sentencesOf(b.text)) {
+      // lowercase shouted runs of 3+ words
+      s = s.replace(/\b(?:[A-Z][A-Z']+\b[\s,]*){3,}/g, (m) => m.toLowerCase());
+      s = s.replace(TAGS, "").replace(CAP_RE, "").trim();
+      const clauses = s.split(/,\s+|;\s+|\s+and\s+(?=(?:make no|don'?t make|swarm|zerg|lock in|cook|send it|go\b|impress|i'?ll see you))/i).map((c) => c.replace(LEAD_STRIP, "").trim()).filter((c) => c && !HYPE.some((re) => re.test(c)));
+      s = clauses.join(", ").replace(/^(?:a|an)\s*$/i, "").replace(/[\s,]+([.!?])$/, "$1").trim();
+      s = s.replace(LEAD_STRIP, "").replace(ASK_STRIP, "").replace(/^(?:lock in and give me a real answer|okay, real question|tell me straight|for more context|and the reason is|so here'?s the problem|i have a big problem|listen, here'?s what'?s going on)[:,.]?\s*/i, "");
+      if (!/[\p{L}\p{N}]/u.test(s)) continue;
+      const words = s.split(/\s+/);
+      if (words.length < 2 && !VERBS.has(words[0].toLowerCase().replace(/\W/g, ""))) continue;
+      const key = s.toLowerCase().replace(/[^a-z0-9 ]/g, "");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const c = classify(s);
+      const body = upperFirst(c.text);
+      if (c.kind === "fence" || c.kind === "only" || (c.kind === "context" && /\bonly\b|\bfor now\b/i.test(body))) fences.push(closeSentence(body));
+      else if (c.kind === "task" || c.kind === "want") tasks.push(closeSentence(body));
+      else if (c.kind === "question") qs.push(body);
+      else ctx.push(closeSentence(body));
+    }
   }
   const lines = [];
   if (ctx.length) lines.push("Context: " + ctx.join(" "));
-  if (tasks.length) { lines.push("Tasks:"); tasks.forEach((t, i) => lines.push(`${i + 1}. ${t}.`)); }
-  if (fences.length) { lines.push("Constraints:"); fences.forEach((f) => lines.push(`- ${f}.`)); }
+  if (tasks.length) { lines.push("Tasks:"); tasks.forEach((t, i) => lines.push(`${i + 1}. ${t}`)); }
+  if (qs.length) { lines.push("Questions:"); qs.forEach((q) => lines.push(`- ${q}`)); }
+  if (code.length) lines.push(...code);
+  if (fences.length) { lines.push("Constraints:"); fences.forEach((f) => lines.push(`- ${f}`)); }
   if (caps.length) lines.push("Limits: " + caps.join("; ") + ".");
   if (rules.length) { lines.push("Working rules (decoded from slang):"); rules.forEach((r) => lines.push(`- ${r}`)); }
-  return lines.join("\n") || raw;
+  if (!tasks.length && !qs.length && !ctx.length) lines.unshift("Tasks: (none found: the text was only hype or slang)");
+  return lines.join("\n");
 }
 
 // ---------- CLI ----------
@@ -427,33 +488,35 @@ const HELP = `xqc-mode ${VERSION}: prompt like xQc (unofficial)
 Usage: xqc [options] [prompt...]      (reads stdin when no prompt is given)
 
   -l, --level <lvl>   lockin | cook (default) | zerg | rage
-  -a, --agents <n>    agent cap to state (default 4; zerg 20)
-  -s, --seed <x>      change the random phrasing (same input + seed = same output)
+  -a, --agents <n>    agent cap to state, 1-${MAX_AGENTS} (default 4; zerg and rage 20)
+  -s, --seed <x>      change the phrasing (same input + seed = same output)
       --censor <c>    pg (default) | bleep ("[ __ ]", like the captions) | raw
   -b, --both          append the translator block (what the agent should actually do)
   -r, --reverse       translate xQc-speak back into a clean prompt
-  -j, --json          print JSON {text, level, domain, facts}
+  -j, --json          print JSON {text, level, type, facts}
+  -v, --version       print the version
   -h, --help          show this help
 `;
 
 export function parseArgs(argv) {
   const o = { level: "cook", censor: "pg", words: [] };
+  const withValue = { "-l": "level", "--level": "level", "-a": "agents", "--agents": "agents", "-s": "seed", "--seed": "seed", "--censor": "censor" };
+  const flags = { "-b": "both", "--both": "both", "-r": "reverse", "--reverse": "reverse", "-j": "json", "--json": "json", "-h": "help", "--help": "help", "-v": "version", "--version": "version" };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const val = () => { if (i + 1 >= argv.length) throw new Error(`${a} needs a value`); return argv[++i]; };
-    if (a === "-l" || a === "--level") o.level = val();
-    else if (a === "-a" || a === "--agents") o.agents = val();
-    else if (a === "-s" || a === "--seed") o.seed = val();
-    else if (a === "--censor") o.censor = val();
-    else if (a === "-b" || a === "--both") o.both = true;
-    else if (a === "-r" || a === "--reverse") o.reverse = true;
-    else if (a === "-j" || a === "--json") o.json = true;
-    else if (a === "-h" || a === "--help") o.help = true;
-    else if (a === "--") { o.words.push(...argv.slice(i + 1)); break; }
+    let a = argv[i], inline;
+    if (a === "--") { o.words.push(...argv.slice(i + 1)); break; }
+    if (/^--[^=]+=/.test(a)) { inline = a.slice(a.indexOf("=") + 1); a = a.slice(0, a.indexOf("=")); }
+    if (withValue[a]) {
+      const v = inline !== undefined ? inline : argv[++i];
+      if (v === undefined) throw new Error(`${a} needs a value`);
+      o[withValue[a]] = v;
+    } else if (flags[a] && inline === undefined) o[flags[a]] = true;
+    else if (a.startsWith("-") && a !== "-") throw new Error(`unknown option ${a}`);
     else o.words.push(a);
   }
   if (!LEVELS.includes(o.level)) throw new Error(`unknown level "${o.level}" (use ${LEVELS.join(", ")})`);
   if (!CENSOR.includes(o.censor)) throw new Error(`unknown censor "${o.censor}" (use ${CENSOR.join(", ")})`);
+  if (o.agents !== undefined) o.agents = normAgents(o.agents, o.level);
   return o;
 }
 
@@ -461,12 +524,18 @@ function main() {
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (e) { process.stderr.write(e.message + "\n\n" + HELP); process.exit(2); }
   if (o.help) { process.stdout.write(HELP); return; }
+  if (o.version) { process.stdout.write(VERSION + "\n"); return; }
   let input = o.words.join(" ");
   if (!input.trim() && !process.stdin.isTTY) input = readFileSync(0, "utf8");
   if (!input.trim()) { process.stderr.write(HELP); process.exit(2); }
-  const text = o.reverse ? unxqc(input) : rewrite(input, o);
-  if (o.json) process.stdout.write(JSON.stringify({ text, level: o.reverse ? "reverse" : o.level, domain: detectDomain(input), facts: extractFacts(input) }, null, 2) + "\n");
+  let text;
+  try { text = o.reverse ? unxqc(input) : rewrite(input, o); } catch (e) { process.stderr.write(e.message + "\n"); process.exit(2); }
+  if (o.json) process.stdout.write(JSON.stringify({ text, level: o.reverse ? "reverse" : o.level, type: taskType(input), facts: extractFacts(input) }, null, 2) + "\n");
   else process.stdout.write(text + "\n");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+function isMain() {
+  if (!process.argv[1]) return false;
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (isMain()) main();

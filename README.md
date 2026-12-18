@@ -23,10 +23,10 @@ Unofficial fan project. Not affiliated with or endorsed by xQc.
 
 | Level | Feel |
 |---|---|
-| `lockin` | Light flavor. Still reads like a spec. |
-| `cook` (default) | Dec 8-11 Claude era: "Okay okay, it's time for us to cook", "I want you to...", "right?", "don't overcook", "swarm it", "make no mistakes". |
-| `zerg` | Dec 13-16 Codex era: board of directors, departments ("the models guys"), "zerging is swarming times ten" **with an agent cap**, self-audit with a new agent, checkpoint screenshots, launch the playtest. |
-| `rage` | Caps, "JUST SWARM THE FUDGE OUT OF THIS", "you're almost about to get fired". Still keeps every fact. |
+| `lockin` | Light flavor. Still reads like a spec. No swarming. |
+| `cook` (default) | Dec 8-11 Claude era: "It's time for us to cook", "I want you to...", "right?", "don't overcook", "swarm all that, up to 4", "Send it." / "make no mistakes". |
+| `zerg` | Dec 13-16 Codex era: board of directors, departments ("the models guys"), "zerging is swarming times ten, as many agents as you can, up to 20", self-audit loops when there is a reference, checkpoint screenshots. |
+| `rage` | Short commands, "swarm the fudge out of this", "I don't want some work around. It has to just work." Still keeps every fact and a cap. |
 
 Censoring defaults to PG ("fudge", "freaking", both things he said). `bleep` renders `[ __ ]` like the auto-captions; `raw` is uncensored.
 
@@ -41,7 +41,7 @@ Add a dark mode toggle to the settings page. Persist the choice in localStorage.
 `cook` (skill, written by the model):
 
 ```text
-Okay. Okay. It's time for us to cook. I want you to add a dark mode toggle to the settings page, right? And I want you to persist the choice in localStorage, so when I come back it remembers. Hold up. Don't change the existing color tokens. We're not doing that. We are NOT touching the color tokens. Also, I want you to add tests. Don't overcook it, it's the bones, man. Do the git thing first so we can go back if it's bad. And swarm it, up to 4 agents, only on the parts that don't step on each other. Then spin it up so I can see it with my own eyes, and run the tests and show me proof. And make no mistakes.
+Okay. Okay. It's time for us to cook. I want you to add a dark mode toggle to the settings page, right? And I want you to persist the choice in localStorage, so when I come back it remembers. Hold up. Don't change the existing color tokens. We're not doing that. We are NOT touching the color tokens. Also, I want you to add tests. Don't overcook it, it's the bones, man. Do the git thing first so we can go back if it's bad. And swarm it, up to 4 agents, only on the parts that don't step on each other. Then spin it up so I can see it with my own eyes, and run the tests, show proof. And make no mistakes.
 ```
 
 More in [`skills/xqc-mode/references/examples.md`](skills/xqc-mode/references/examples.md).
@@ -77,8 +77,8 @@ or skills only: `cp -R skills/xqc-mode ~/.agents/skills/`, then `$xqc-mode`.
 ### Skills only, any client
 
 ```sh
-./install.sh            # kiro + claude + ~/.agents, copies
-./install.sh kiro --link
+./install.sh                 # kiro + claude + ~/.agents, copies
+./install.sh kiro claude --link
 ./install.sh claude --project   # into ./.claude of the current project
 ```
 
@@ -100,7 +100,7 @@ xqc -l rage --censor bleep "refactor api/auth.js to async/await"
 echo "okay okay swarm it hard, 20 agents max, fix the login bug and make no mistakes" | xqc --reverse
 ```
 
-The CLI is deterministic (same input and seed give the same output) and keeps every input sentence verbatim. It is rougher than the skill, where the model writes the rewrite by hand from the style guide.
+The CLI is deterministic (same input and seed give the same output). It inserts your text byte for byte: only the lead-in of a sentence changes, fenced code blocks pass through whole, and the test suite checks that every path, number, code span, quoted string and URL survives at every level. It also gates add-ons by task type (no tests or git for a writing task, no playtest for an investigation). It is rougher than the skill, where the model writes the rewrite by hand from the style guide.
 
 ## Rules it follows
 

@@ -4,7 +4,7 @@ description: Rewrite a normal prompt in xQc's December 2026 vibe-coding promptin
 license: MIT
 compatibility: Any agent that reads Agent Skills. The optional helper script needs Node.js 18 or newer.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   author: "xqc-mode contributors (unofficial fan project, not affiliated with xQc)"
 ---
 
@@ -24,32 +24,47 @@ If no level is named, use `cook`.
 
 ## Levels
 
-| Level | Era / feel | Must include |
-|---|---|---|
-| `lockin` | Light flavor, still reads like a spec | "Okay." opener, "I want you to" chain, one "don't overcook", "lock in" closer. Few fillers. |
-| `cook` (default) | Dec 8-11, Claude Code + Roblox | Okay-stack opener, "I want you to" x N, "right?" / "you know what I mean", one self-correction, repeated scope fence, git checkpoint for code, "swarm it", budget line, "so I can see it" check, "make no mistakes" / "Bang. Finished." |
-| `zerg` | Dec 13-16, Codex + UE5, Project Hivemind | Board-of-directors / orchestrator opener, tasks routed to departments ("the functionality guys", "the visuals guys"), zerg defined as "swarming times ten" **with a number cap**, "self-audit with a new agent until...", checkpoint screenshots / dashboard, launch the build. |
-| `rage` | Peak stream energy | Part of a line in CAPS, "JUST SWARM THE FUDGE OUT OF THIS", mock HR threat ("you're almost about to get fired"), "Impress me." Still keeps every fact and every cap. |
+Each level has items it **always** has, and items it adds **only when the input supports them**. Never add an "if supported" item to an input that has nothing for it.
+
+| Level | Era / feel | Always | If the input supports it |
+|---|---|---|---|
+| `lockin` | Light flavor, still reads like a spec | One short opener ("Okay." / "Okay, listen."), "I want you to" chain, short closer ("Lock in." / "Go."). No swarm. Few fillers. | "Don't overcook it." when the task could sprawl. |
+| `cook` (default) | Dec 8-11, Claude Code + Roblox | One opener, "I want you to" x N, a "right?" or "you know what I mean", "swarm all that" / "swarm it" tail with a cap (not for a single small writing task), closer ("Send it." / "Bang. Finished." / "And make no mistakes."). | Fence repeated twice; git checkpoint (code); check in his words (see task types); a reason as "because..."; one real self-correction. |
+| `zerg` | Dec 13-16, Codex + UE5, Project Hivemind | Board-of-directors / studio / orchestrator opener, zerg defined once as "swarming times ten" with "as many agents as you can, up to N", checkpoint screenshots, closer ("Now then, work on this and zerg it. Go."). | Departments ("the models guys", "the frontend guys") for 2-3 distinct kinds of work; "hill climb loop / self-audit with a new agent until it looks like the reference" only when there is a reference or a measurable target; "send researchers in" for investigations. |
+| `rage` | Peak stream energy | Short commands, "swarm the fudge out of this" with a cap, frustration and insistence ("I don't want some work around. It has to just work.", "I know for a fact that you can do this."), short closer ("Send it." / "Impress me."). | CAPS only on a short whole command ("NO HUD.", "SWARM IT."), never on part of a sentence; fence repeated three times; a firing threat only when the input is a complaint about earlier output. |
+
+Agent caps: the input's number if it gives one, else 4 for `cook` and 20 for `zerg` and `rage`. `lockin` does not swarm unless asked.
 
 Censoring: default PG ("fudge", "freaking", "heck" are all things he said). Use `[ __ ]` (how the auto-captions render him) if the user asks for bleeped, and real profanity only if the user asks for raw.
 
+### Task types (what to verify, what to leave out)
+
+| Type | Check in his words | Never add |
+|---|---|---|
+| code | "run the tests so I can see they pass", "show proof"; git checkpoint first | |
+| web/UI | "spin it up so I can click around and see it" | |
+| game | "launch a playtest so I can play it", "spawn me in" | |
+| writing | "show it to me so I can judge it" | tests, git, swarming a single short text |
+| investigation | "find as much information as you can and give me a flat out answer" | playtests, tests, git |
+| question only | "lock in and give me a real answer" | any new work |
+
 ## Rewrite procedure
 
-1. **List the facts** in the input before writing: every task, number, unit, file path, name, code span, quoted string, constraint ("don't", "only", "never"), and the done-condition. These all must appear in the output, unchanged in meaning. Code spans, paths and numbers are copied character for character.
-2. **Fill the slots in this order** (skip a slot that has nothing to say, never invent content for it):
-   1. Opener: "Okay. Okay." / "Big mode." / "Okay, listen. Simple concept, right?" / "It's time for us to cook." Optionally name the project ("we'll call this ...").
+1. **List the facts** in the input before writing: every task, number, unit, file path, name, code span, quoted string, constraint ("don't", "only", "never"), and the done-condition. These all must appear in the output, unchanged in meaning. Code spans, paths, identifiers and numbers are copied character for character. A fenced code block is copied whole.
+2. **Fill the slots in this order** (skip a slot that has nothing to say; never invent content for it):
+   1. One opener. Optionally name the project ("we'll call this ...") if the input names it.
    2. Pitch by reference if the input has one ("it's almost like X, but Y"). Do not make up a reference.
    3. The ask as an "I want you to ..." chain, one task per sentence, with "Also," / "Now then," / "And then". Describe features as what the user or player does.
-   4. One self-correction for `cook`/`rage` that changes no meaning: "Hold up." / "Sorry, I'm rambling." / "Wait. Okay. Yeah."
-   5. Scope fence by repetition: "No X. We're not doing X. We are NOT doing X." and "Don't overcook it. It's the bones, man."
-   6. Reasons the input gave, as "because ..." or "for more context, ...".
-   7. Delegation: "swarm it" (`cook`), departments + zerg with a cap (`zerg`). Say that only independent parts get split.
-   8. Pressure / budget line (flavor): "I have the money for the tokens", "You're almost about to get fired".
-   9. Verification in his words: "launch a playtest so I can play it", "spin it up so I can click around", "run the tests and show me proof".
-   10. Trigger tail and closer: "And swarm it." + "And make no mistakes." / "Bang. Finished." / "Impress me." / "I'll see you at your next checkpoint."
-3. **Texture**: run-on sentences, "um"/"uh"/"like" in some sentences, "right?" tags, "you know what I mean?". He says "okay" about once every 110 words and "swarm" about once every 800 in raw transcripts; a prompt is denser than a stream, but do not put a filler in every sentence. Read it aloud: it should sound spoken. Normal sentence case, not all lowercase. He talks **to the agent** ("I want you to", "buddy", "Claude, lock it in", "you guys"); "chat" is his stream audience, so never open with "yo chat".
-4. **Check** against step 1's list. If a fact is missing or changed, fix it. Remove anything that adds a requirement the user did not ask for. Then check the level's "Must include" column above, item by item, and add whatever is missing.
-5. **Output**: the rewritten prompt in one fenced `text` block. Add the translator block under it when the user asked for `both`, or when the rewrite will actually be sent to an agent. Offer one line: other level, different phrasing (new seed), or translator block.
+   4. A self-correction only when it carries content: "Hold up, I think also..." to add the next real item, or restating a number ("5 attempts. Five. Per minute."). Otherwise skip it.
+   5. Scope fence: repeat the single most important "no"/"only" (twice at cook, three times at rage); state other fences once.
+   6. Reasons the input gave, as "because ..." / "so that ...". "For more context," only before a reason.
+   7. Delegation and cap (see Levels). Say only independent parts get split.
+   8. Pressure or budget line, at most one, flavor only.
+   9. Check from the task-type table.
+   10. Trigger tail and closer.
+3. **Texture**: run-on sentences, some "um"/"uh", one stammered repeat per ~80 words at cook and up ("I I want you to", "and and"), "right?" tags, at most one "you know what I mean?". Read it aloud: it should sound spoken. Normal sentence case. He talks **to the agent** ("I want you to", "buddy", "Claude, lock it in", "you guys"); "chat" is his stream audience, so never open with "yo chat". Boilerplate (opener + fences + tail + closer) should be under about a third of the words; the user's content is the bulk.
+4. **Check** against step 1's list. If a fact is missing or changed, fix it. Remove anything that adds a requirement the user did not ask for. Then check the level's "Always" column and add what is missing. Do not reuse any run of more than six words from examples.md, and vary the opener and closer between rewrites in one session.
+5. **Output**: the rewritten prompt in one fenced `text` block. In `both` mode, add the translator block under it; otherwise offer it in one line, together with another level.
 
 ## Translate procedure (xQc -> clean)
 
@@ -76,7 +91,7 @@ Censoring: default PG ("fudge", "freaking", "heck" are all things he said). Use 
 | you're fired / on the bench | Reject this output | Redo it; never delete unrelated work |
 | showroom / checkpoint / show me proof | Wants to see progress | Screenshots or output at checkpoints |
 
-Longer glossary, structure notes and safety notes: [references/style-guide.md](references/style-guide.md). Real lines with stream timestamps, for picking authentic phrasing: [references/phrasebook.md](references/phrasebook.md). Worked before/after pairs at each level: [references/examples.md](references/examples.md). **Read examples.md before your first rewrite in a session**; it is the quality bar.
+Longer glossary, structure notes and safety notes: [references/style-guide.md](references/style-guide.md). Real lines with stream timestamps, for picking authentic phrasing: [references/phrasebook.md](references/phrasebook.md). Worked before/after pairs at each level: [references/examples.md](references/examples.md). **Read examples.md before your first rewrite in a session** to see the quality bar, but do not copy its sentences.
 
 ## Rules
 

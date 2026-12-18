@@ -56,3 +56,23 @@ test("modern era discover and versioned call", async () => {
   assert.equal(r[3].error.code, -32700);
   assert.equal(r[4].error.code, -32600);
 });
+
+test("strict JSON-RPC handling and argument validation", async () => {
+  const r = await session([
+    { jsonrpc: "2.0", method: "ping" },
+    { jsonrpc: "2.0", method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: "x" } } },
+    { jsonrpc: "2.0", id: 1, method: "tools/call", params: null },
+    { id: 2, method: "ping" },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: "fix a.js", agents: 5000 } } },
+    { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: "fix a.js", bogus: 1 } } },
+    { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: "!!!" } } },
+    { jsonrpc: "2.0", id: 6, method: "nope" },
+  ]);
+  assert.deepEqual(r.map((m) => m.id), [1, 2, 3, 4, 5, 6], "notifications must get no reply");
+  assert.equal(r[0].error.code, -32602);
+  assert.equal(r[1].error.code, -32600);
+  assert.equal(r[2].result.isError, true);
+  assert.equal(r[3].result.isError, true);
+  assert.equal(r[4].result.isError, true);
+  assert.equal(r[5].error.code, -32601);
+});

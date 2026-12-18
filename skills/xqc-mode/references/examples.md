@@ -9,7 +9,7 @@ Hand-written rewrites showing the target quality. Every fact in the input appear
 
 **Output**
 ```text
-Okay. Lock in. Simple concept, right? I want you to fix the off-by-one error in `paginate()` in utils/pagination.ts. The last page is dropped when the total is a multiple of the page size. That's the bug. Also, I want you to add a regression test for exactly that. Don't overcook it. Fix only that. Then run the tests and show me they pass. Lock in.
+Okay. Lock in. Simple concept, right? I want you to fix the off-by-one error in `paginate()` in utils/pagination.ts. The last page is dropped when the total is a multiple of the page size. That's the bug. Also, I want you to add a regression test for exactly that. Don't overcook it. Fix only that. Then run the tests so I can see they pass. Lock in.
 ```
 
 ## 2. Feature, `cook`
@@ -19,7 +19,7 @@ Okay. Lock in. Simple concept, right? I want you to fix the off-by-one error in 
 
 **Output**
 ```text
-Okay. Okay. It's time for us to cook. I want you to add a dark mode toggle to the settings page, right? Like a nice little switch. And I want you to persist the choice in localStorage, so when I come back it remembers. Now then, the default, when nobody picked anything, is the system preference. You know what I mean? Use whatever the computer says. Hold up. Don't change the existing color tokens. We're not doing that. We are NOT touching the color tokens. Also, I want you to add tests. Don't overcook it, it's the bones, man. Do the git thing first so we can go back if it's bad. And swarm it, up to 4 agents, only on the parts that don't step on each other. Then spin it up so I can click the toggle and see it with my own eyes, and run the tests and show me proof. And make no mistakes.
+Okay. Okay. It's time for us to cook. I want you to add a dark mode toggle to the settings page, right? Like a nice little switch. And I want you to persist the choice in localStorage, so when I come back it remembers. Now then, the default, when nobody picked anything, is the system preference. You know what I mean? Use whatever the computer says. Hold up. Don't change the existing color tokens. We're not doing that. We are NOT touching the color tokens. Also, I want you to add tests. Don't overcook it, it's the bones, man. Do the git thing first so we can go back if it's bad. And swarm it, up to 4 agents, only on the parts that don't step on each other. Then spin it up so I can click the toggle and see it with my own eyes, and run the tests, show proof. And make no mistakes.
 ```
 
 ## 3. Game, `zerg`, with translator block
@@ -29,7 +29,7 @@ Okay. Okay. It's time for us to cook. I want you to add a dark mode toggle to th
 
 **Output**
 ```text
-Okay, we'll call this Pong Master. Okay okay okay. Me and you here, this is the board of directors table, okay? Here we decide, and you spread the work out. I want you to make a Unreal Engine 5 game. It's a 3D ping pong game, third-person camera, right? Now, the ball speeds up 10% on every hit. Every hit, 10%. You know what I mean? Now then, for the models guys: I want you to model the table and the room in Blender from my reference photos, and gauntlet loop it, self-audit with a new agent until it looks like the reference. The functionality guys do the camera and the ball. Only one arena for now. One arena. We're not doing more arenas. Now zerg it. Zerging is swarming times ten. But 12 agents, not more than that. Give me a checkpoint with screenshots so I know where my tokens are going. Then launch a playtest so I can play it. Get cooking on that, zerg it hard, and I'll see you at your next checkpoint.
+Okay okay okay. Me and you here, this is the board of directors table, okay? Here we decide, and you spread the work out. I want you to make a Unreal Engine 5 game. It's a 3D ping pong game, third-person camera, right? Now, the ball speeds up 10% on every hit. Every hit, 10%. You know what I mean? Now then, for the models guys: I want you to model the table and the room in Blender from my reference photos, and gauntlet loop it, self-audit with a new agent until it looks like the reference. The functionality guys do the camera and the ball. Only one arena for now. One arena. We're not doing more arenas. Now zerg it. Zerging is swarming times ten. As many agents as you can, but 12, not more than that. Give me a checkpoint with screenshots so I know where my tokens are going. Then launch a playtest so I can play it. Get cooking on that, zerg it hard, and I'll see you at your next checkpoint.
 
 --- translator: what the agent should actually do ---
 Tasks:
@@ -49,13 +49,13 @@ Done when: a playable build is launched and progress screenshots were shared.
 
 **Output**
 ```text
-Okay. Okay, listen. Simple concept, right? I want you to write a project update for my team. 300 words. Not more, not some presentation for Microsoft. Um, it covers the API migration, which is 80% done, right? Then the two open bugs. And then next week's plan. Friendly tone. No jargon. No jargon, buddy, we're not doing jargon. Don't overcook it. And when you're done, show me the result so I can judge it. Bang. Finished.
+Okay. Okay, listen. Simple concept, right? I want you to write a project update for my team. 300 words. Um, it covers the API migration, which is 80% done, right? Then the two open bugs. And and then next week's plan. Friendly tone. No jargon. No jargon, buddy, we're not doing jargon. Don't overcook it. Then show it to me so I can judge it. Send it.
 ```
 
-## 5. Same input as 2, `rage`, bleeped
+## 5. Same input as 2, `rage`, bleeped (first prompt, so no firing threat)
 
 ```text
-Okay. Buddy. Listen to me. I want you to add a dark mode toggle TO THE SETTINGS PAGE, RIGHT NOW. Persist the choice in localStorage. The default is the system preference. Don't change the existing color tokens. I ALREADY TOLD YOU. Don't touch the color tokens. Also add tests. Do the git thing first. JUST SWARM THE [ __ ] OUT OF THIS, 4 agents max, AND STOP WASTING MY TIME. You're almost about to get fired, so be careful. Run the tests and show me proof. Impress me.
+Okay, buddy. Listen. I want you to add a dark mode toggle to the settings page. Persist the choice in localStorage. The default is the system preference. Don't change the existing color tokens. No. We are NOT touching the color tokens. Not touching them. Also, I want you to add tests. Get this first, the git thing. SWARM IT. Swarm the [ __ ] out of this, up to 20 agents. I don't want some work around. It has to just work. Then run the tests so I can see they pass. Send it.
 ```
 
 ## 6. Translate (xQc -> clean)

@@ -1,0 +1,12 @@
+{
+  "name": "xqc-mode",
+  "interface": { "displayName": "xqc-mode" },
+  "plugins": [
+    {
+      "name": "xqc-mode",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "xqc-mode",
+  "owner": { "name": "xqc-mode contributors" },
+  "description": "xqc-mode: prompt like xQc (unofficial)",
+  "plugins": [
+    {
+      "name": "xqc-mode",
+      "source": "./",
+      "description": "Rewrite prompts in xQc's vibe-coding style, or translate them back. Skill, slash commands, subagent and MCP tools."
+    }
+  ]
+}

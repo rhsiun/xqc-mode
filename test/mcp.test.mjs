@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const SERVER = fileURLToPath(new URL("../mcp/server.mjs", import.meta.url));
+
+function session(messages) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.on("error", reject);
+    p.on("close", () => resolve(out.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))));
+    for (const m of messages) p.stdin.write((m && m.raw ? m.raw : JSON.stringify(m)) + "\n");
+    p.stdin.end();
+  });
+}
+
+test("legacy handshake, list and call", async () => {
+  const r = await session([
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: "Add tests to src/a.ts.", level: "zerg", agents: 9 } } },
+    { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "xqc_translate", arguments: { text: "okay swarm it hard and make no mistakes. fix the login bug." } } },
+    { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "xqc_style_guide", arguments: {} } },
+    { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: "" } } },
+    { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "nope", arguments: {} } },
+  ]);
+  assert.equal(r.length, 7, "notification must get no reply");
+  assert.equal(r[0].result.protocolVersion, "2025-06-18");
+  assert.deepEqual(r[1].result.tools.map((t) => t.name), ["xqc_rewrite", "xqc_translate", "xqc_style_guide"]);
+  assert.match(r[2].result.content[0].text, /src\/a\.ts/);
+  assert.match(r[2].result.content[0].text, /9 agents/);
+  assert.equal(r[2].result.structuredContent.level, "zerg");
+  assert.match(r[3].result.content[0].text, /Fix the login bug/);
+  assert.match(r[4].result.content[0].text, /xqc-mode style guide/);
+  assert.equal(r[5].result.isError, true);
+  assert.equal(r[6].error.code, -32602);
+});
+
+test("modern era discover and versioned call", async () => {
+  const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28" };
+  const r = await session([
+    { jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: meta } },
+    { jsonrpc: "2.0", id: 2, method: "tools/list", params: { _meta: meta } },
+    { jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "1999-01-01" } } },
+    { raw: "not json {" },
+    { raw: '"a string"' },
+  ]);
+  assert.ok(r[0].result.supportedVersions.includes("2026-07-28"));
+  assert.equal(r[0].result.resultType, "complete");
+  assert.equal(r[1].result.resultType, "complete");
+  assert.equal(r[2].error.code, -32022);
+  assert.equal(r[3].error.code, -32700);
+  assert.equal(r[4].error.code, -32600);
+});

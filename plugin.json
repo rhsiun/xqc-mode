@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "xqc-mode",
+  "displayName": "xqc-mode",
+  "version": "0.1.0",
+  "description": "Prompt like xQc: rewrite normal prompts in his Dec 2026 vibe-coding style (swarm it, zerg it, don't overcook, make no mistakes) and translate xQc-speak back into clean specs. Unofficial fan project.",
+  "author": { "name": "xqc-mode contributors" },
+  "license": "MIT",
+  "keywords": ["xqc", "xqc mode", "xqcify", "prompt like xqc", "swarm it", "zerg it", "rage prompt", "translate my slop"]
+}

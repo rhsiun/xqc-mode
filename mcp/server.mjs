@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { rewrite, unxqc, extractFacts, taskType, normAgents, LEVELS, CENSOR, VERSION, MAX_AGENTS } from "../skills/xqc-mode/scripts/xqc.mjs";
+import { parseDirective, promptMessage, defaultsFrom } from "../skills/xqc-mode/scripts/directive.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REFS = join(HERE, "..", "skills", "xqc-mode", "references");
@@ -64,6 +65,32 @@ const TOOLS = [
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   },
 ];
+
+// MCP prompts: clients show these as slash commands (Claude Code: /mcp__xqc__xqc, Claude Desktop: the + menu).
+// One free-text argument, because some clients split arguments on spaces; options go before a colon in it.
+const REQUEST_ARG = {
+  name: "request",
+  description: "Your prompt. Options may go before a colon: level (lockin, cook, zerg, rage), show / think / quiet, hand (model writes the rewrite) or fast, an agent cap, both. Example: 'zerg think 12: build a pong game in UE5'",
+  required: true,
+};
+const PROMPTS = [
+  { name: "xqc", title: "xqc: run an xQc'd prompt", description: "Rewrite your prompt in xQc style and have the model act on it right here. Choose whether the xQc prompt shows in the reply (show), in the thinking (think) or not at all (quiet).", arguments: [REQUEST_ARG] },
+  { name: "xqc_gen", title: "xqc gen: only generate the xQc'd prompt", description: "Rewrite your prompt in xQc style and show it, without doing the task.", arguments: [REQUEST_ARG] },
+];
+
+function getPrompt(name, args = {}) {
+  const p = PROMPTS.find((x) => x.name === name);
+  if (!p) return { error: `Unknown prompt: ${name}` };
+  if (!args || typeof args !== "object" || Array.isArray(args)) return { error: "arguments must be an object" };
+  const req = Object.values(args).filter((v) => typeof v === "string").join(" ");
+  if (!req.trim()) return { error: "request is required" };
+  if (req.length > MAX_INPUT) return { error: `request is longer than ${MAX_INPUT} characters` };
+  const d = parseDirective(req, { requirePrefix: false, defaults: defaultsFrom(process.env) });
+  if (d.error) return { error: d.error };
+  if (name === "xqc_gen") d.gen = true;
+  const text = promptMessage(d, { skillPath: "or call the `xqc_style_guide` tool if the skill is not available" });
+  return { result: { description: p.description, messages: [{ role: "user", content: { type: "text", text } }] } };
+}
 
 function readRef(name) {
   try { return readFileSync(join(REFS, name), "utf8"); } catch (e) { return `(${name} not found: ${e.message})`; }
@@ -129,14 +156,21 @@ function handle(msg) {
   switch (method) {
     case "initialize": {
       const v = LEGACY.includes(params.protocolVersion) ? params.protocolVersion : LEGACY[0];
-      return ok(id, { protocolVersion: v, capabilities: { tools: {} }, serverInfo: SERVER_INFO }, false);
+      return ok(id, { protocolVersion: v, capabilities: { tools: {}, prompts: {} }, serverInfo: SERVER_INFO }, false);
     }
     case "server/discover":
-      return ok(id, { supportedVersions: ALL, capabilities: { tools: {} }, _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO } }, true);
+      return ok(id, { supportedVersions: ALL, capabilities: { tools: {}, prompts: {} }, _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO } }, true);
     case "ping":
       return ok(id, {}, modern);
     case "tools/list":
       return ok(id, { tools: TOOLS }, modern);
+    case "prompts/list":
+      return ok(id, { prompts: PROMPTS }, modern);
+    case "prompts/get": {
+      const r = getPrompt(params.name, params.arguments || {});
+      if (r.error) return err(id, -32602, r.error);
+      return ok(id, r.result, modern);
+    }
     case "tools/call": {
       const r = callTool(params.name, params.arguments || {});
       if (!r) return err(id, -32602, `Unknown tool: ${params.name}`);

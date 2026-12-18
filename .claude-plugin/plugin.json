@@ -1,7 +1,7 @@
 {
   "name": "xqc-mode",
   "displayName": "xqc-mode",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Prompt like xQc: rewrite normal prompts in his Dec 2026 vibe-coding style (swarm it, zerg it, don't overcook, make no mistakes) and translate xQc-speak back into clean specs. Unofficial fan project.",
   "author": {
     "name": "xqc-mode contributors"
@@ -17,6 +17,14 @@
     "translator"
   ],
   "icon": ".claude-plugin/icon.png",
+  "mcpServers": {
+    "xqc": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs"
+      ]
+    }
+  },
   "network": {
     "hosts": []
   }

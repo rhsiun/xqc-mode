@@ -16,5 +16,18 @@ for (const k of keys) if (!allowed.has(k)) errors.push(`SKILL.md has non-spec fr
 const desc = fm.match(/^description: (.+)$/m)[1];
 if (desc.length > 1024) errors.push(`description is ${desc.length} chars (max 1024)`);
 if (skill.split("\n").length > 500) errors.push("SKILL.md over 500 lines");
+// hooks and the plugin's MCP server must point at files that exist
+import { existsSync } from "node:fs";
+const root = new URL("../", import.meta.url);
+const hooks = j("hooks/hooks.json");
+for (const h of hooks.hooks?.UserPromptSubmit?.flatMap((e) => e.hooks) || []) {
+  const f = h.command.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^"\s]+)/)?.[1];
+  if (!f || !existsSync(new URL(f, root))) errors.push(`hook command points at a missing file: ${h.command}`);
+}
+for (const [name, srv] of Object.entries(cp.mcpServers || {})) {
+  const f = srv.args?.[0]?.replace("${CLAUDE_PLUGIN_ROOT}/", "");
+  if (!f || !existsSync(new URL(f, root))) errors.push(`plugin MCP server ${name} points at a missing file`);
+}
+if (!cp.mcpServers?.xqc) errors.push(".claude-plugin/plugin.json must declare the xqc MCP server (root .mcp.json is the dev/project config)");
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
 console.log("manifests consistent:", names.skill, versions.pkg, `(description ${desc.length} chars, ${skill.split("\n").length} lines)`);

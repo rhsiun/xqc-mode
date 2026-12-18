@@ -76,3 +76,23 @@ test("strict JSON-RPC handling and argument validation", async () => {
   assert.equal(r[4].result.isError, true);
   assert.equal(r[5].error.code, -32601);
 });
+
+test("MCP prompts: list and get", async () => {
+  const r = await session([
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
+    { jsonrpc: "2.0", id: 2, method: "prompts/list" },
+    { jsonrpc: "2.0", id: 3, method: "prompts/get", params: { name: "xqc", arguments: { request: "zerg think 6: Add tests to src/a.ts." } } },
+    { jsonrpc: "2.0", id: 4, method: "prompts/get", params: { name: "xqc_gen", arguments: { request: "rage fix the login bug" } } },
+    { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "xqc", arguments: { request: "  " } } },
+    { jsonrpc: "2.0", id: 6, method: "prompts/get", params: { name: "nope", arguments: {} } },
+  ]);
+  assert.deepEqual(r[0].result.capabilities, { tools: {}, prompts: {} });
+  assert.deepEqual(r[1].result.prompts.map((p) => p.name), ["xqc", "xqc_gen"]);
+  const run = r[2].result.messages[0];
+  assert.equal(run.role, "user");
+  assert.match(run.content.text, /<xqc_prompt level="zerg">[\s\S]*up to 6 agents/i);
+  assert.match(run.content.text, /Do not print the xQc prompt in your reply/);
+  assert.match(r[3].result.messages[0].content.text, /^Reply with exactly[\s\S]*fix the login bug[\s\S]*Up to 20 agents/);
+  assert.equal(r[4].error.code, -32602);
+  assert.equal(r[5].error.code, -32602);
+});

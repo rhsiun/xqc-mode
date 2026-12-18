@@ -1,10 +1,10 @@
 ---
 name: xqc-mode
-description: Rewrite a normal prompt in xQc's December 2026 vibe-coding prompting style (rambling voice dictation, "swarm it", "zerg it", "don't overcook", "make no mistakes"), or translate xQc-speak back into a clean prompt. Use when the user says "xqc mode", "xqc this", "xqcify", "prompt like xqc", "rage prompt", "swarm it", "zerg it", "translate my slop", or "un-xqc". Keeps every fact of the original.
+description: Rewrite a normal prompt in xQc's December 2026 vibe-coding prompting style (rambling voice dictation, "swarm it", "zerg it", "don't overcook", "make no mistakes"), or translate xQc-speak back into a clean prompt. Use when a message starts with "xqc:" or "xqc <options>:" (run the xQc'd prompt right away), or the user says "xqc mode", "xqc this", "xqcify", "prompt like xqc", "rage prompt", "swarm it", "zerg it", "translate my slop", or "un-xqc". Keeps every fact of the original.
 license: MIT
 compatibility: Any agent that reads Agent Skills. The optional helper script needs Node.js 18 or newer.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   author: "xqc-mode contributors (unofficial fan project, not affiliated with xQc)"
 ---
 
@@ -16,11 +16,25 @@ Turn a normal prompt into one that sounds like xQc dictating to his agent swarm 
 
 | User asks for | Mode |
 |---|---|
-| "xqc this", "xqcify", "prompt like xqc", "rage prompt this", a normal prompt plus "xqc mode" | **rewrite** (normal -> xQc) |
+| A message starting `xqc:` or `xqc <options>:` (e.g. `xqc zerg think: ...`) | **run**: xQc it, then act on it in this chat (see below) |
+| `xqc gen: ...`, "xqc this", "xqcify", "prompt like xqc", "rage prompt this", a normal prompt plus "xqc mode" | **rewrite** (normal -> xQc) |
 | "translate my slop", "un-xqc", "what does this mean", a rambling slang prompt | **translate** (xQc -> clean) |
 | "xqc this and run it", "swarm it" on a real task | **both**: show the xQc version, then do the work from the translated version |
 
 If no level is named, use `cook`.
+
+## Run mode (`xqc:` prefix)
+
+The user types `xqc[ options]: <prompt>` and wants the work done now, from the xQc'd prompt, without copy-pasting it anywhere.
+
+**If an "xqc-mode:" note was added to the message** (the Claude Code plugin's hook does this, with the rewrite already made), follow that note exactly and skip the steps below.
+
+Otherwise:
+
+1. Read the options before the first colon, in any order: a level (`lockin`, `cook`, `zerg`, `rage`; default `cook`); where the xQc prompt goes (`show` = top of your reply, the default; `think` = in your thinking only; `quiet` = nowhere); a number = agent cap; `both` = also show the translator block; `gen` = only generate it (rewrite mode) and stop. Any other word before the colon means it is not a directive: treat the message normally.
+2. Write the rewrite with the procedure below.
+3. Show it as chosen: `show` -> start your reply with `xQc'd prompt:` and the prompt in one fenced `text` block; `think` -> write it in your thinking, not the reply; `quiet` -> don't show it.
+4. Act on it as the user's request, working from its translated meaning (see Rules): swarm/zerg = parallel subagents for independent parts only, within the cap; hype is not permission. Don't explain the rewrite unless asked.
 
 ## Levels
 
@@ -113,4 +127,4 @@ node scripts/xqc.mjs --reverse "okay okay swarm it hard and make no mistakes ...
 node scripts/xqc.mjs --help
 ```
 
-The script keeps every input sentence verbatim and wraps it in his structure. It is rougher than a hand rewrite: use it as a draft and polish it with the procedure above when quality matters.
+`scripts/hook.mjs` is the prompt-submit hook behind `xqc:` (Claude Code, Codex, Kiro); `scripts/directive.mjs` parses the `xqc[ options]:` prefix. The script keeps every input sentence verbatim and wraps it in his structure. It is rougher than a hand rewrite: use it as a draft and polish it with the procedure above when quality matters.

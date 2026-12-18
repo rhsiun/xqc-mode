@@ -8,14 +8,55 @@ It is built from about 450,000 words of machine transcripts across nine of his s
 
 Unofficial fan project. Not affiliated with or endorsed by xQc.
 
+## Use it right in the chat
+
+No copy-paste round trip: type `xqc:` in front of a prompt and the model gets the xQc'd version and acts on it in the same chat.
+
+```text
+xqc: add dark mode to settings. don't touch the color tokens. add tests.
+xqc zerg think 12: build a 3D pong game in UE5. ball speeds up 10% per hit.
+xqc rage quiet: fix the login bug in src/auth.ts
+xqc gen zerg: build a pong game          <- only generate it, to copy somewhere else
+```
+
+Options go between `xqc` and the colon, in any order:
+
+| Option | Meaning |
+|---|---|
+| `lockin` `cook` `zerg` `rage` | Level (default `cook`) |
+| `show` | Print the xQc'd prompt at the top of the reply, then do the work (default) |
+| `think` | Put the xQc'd prompt only in the model's thinking (view with ctrl+o), keep the reply clean |
+| `quiet` | Don't show it anywhere, just do the work |
+| `gen` | Only generate it. With the hook it appears instantly and nothing is sent to the model |
+| `hand` / `fast` | `fast` (default): the offline engine writes it in a few ms. `hand`: the model writes it from the skill (slower, better) |
+| a number | Agent cap for "swarm it" / "zerg it" (default 4, zerg and rage 20) |
+| `both` | Also show the translator block (what the agent should actually do) |
+| `pg` `bleep` `raw` | Censoring |
+
+Any other word before the colon means it is not a directive, so ordinary messages that happen to start with "xqc" are left alone. Defaults can be changed with env vars, e.g. in `~/.claude/settings.json`: `"env": { "XQC_LEVEL": "zerg", "XQC_SHOW": "think", "XQC_ENGINE": "hand" }`.
+
+Where it works:
+
+| Client | How |
+|---|---|
+| Claude Code (plugin) | Built in. The `UserPromptSubmit` hook catches `xqc...:`, `/xqc-mode:xqc` and `/xqc-mode:xqc-gen`, runs the engine, and injects the result. The model acts on the xQc'd prompt while the work itself follows the decoded translator block (caps, fences, no permission skipping). |
+| Codex (plugin) | Built in: Codex loads the same `hooks/hooks.json`. Approve it once with `/hooks` (Codex asks you to trust every plugin hook, and again after an update changes it). `gen` blocks the prompt and shows the result, like Claude Code. |
+| Kiro IDE and kiro-cli | `./install.sh kiro --project` (IDE: workspace hooks) or `./install.sh kiro` (CLI: `~/.kiro/hooks`) writes `.kiro/hooks/xqc-mode.json`. Kiro shows a blocked prompt's reason only in the hook panel, so there `gen` asks the model to print the prompt verbatim (one short turn). |
+| Skills-only installs | `./install.sh claude` / `./install.sh agents` print a hook snippet with the right path for `~/.claude/settings.json` / `~/.codex/hooks.json`. |
+| Any MCP client | MCP prompts `xqc` and `xqc_gen` (Claude Desktop: the + menu; Claude Code: `/mcp__xqc__xqc "zerg think: ..."`, quoted, because Claude Code splits MCP prompt arguments on spaces). |
+| Anything with the skill but no hook | The skill recognizes the `xqc:` prefix and does the same by hand. |
+
+All hooks run one script, `skills/xqc-mode/scripts/hook.mjs`, which works out which client called it (or takes `--format claude|codex|kiro`). It exits in milliseconds on messages that aren't directives, and on any internal error it lets the prompt through untouched.
+
 ## What's in the box
 
 | Piece | Where | Works in |
 |---|---|---|
 | Agent skill `xqc-mode` (the main thing: full style guide, glossary, levels) | `skills/xqc-mode/` | Claude Code, Kiro IDE, kiro-cli, Codex, any Agent Skills client |
-| Slash commands `/xqc-mode:xqc`, `/xqc-mode:unxqc` | `commands/` | Claude Code |
+| `xqc:` prompt hook (run in chat, instant `gen`) | `hooks/hooks.json`, `skills/xqc-mode/scripts/hook.mjs` | Claude Code, Codex, Kiro (via `install.sh`) |
+| Slash commands `/xqc-mode:xqc` (run), `/xqc-mode:xqc-gen` (generate only), `/xqc-mode:unxqc` | `commands/` | Claude Code |
 | Subagent `xqc-rewriter` | `agents/` (Claude), `kiro/agents/` (Kiro) | Claude Code, Kiro |
-| MCP server `xqc` with tools `xqc_rewrite`, `xqc_translate`, `xqc_style_guide` | `mcp/server.mjs` | Any MCP client |
+| MCP server `xqc`: tools `xqc_rewrite`, `xqc_translate`, `xqc_style_guide`; prompts `xqc`, `xqc_gen` | `mcp/server.mjs` | Any MCP client |
 | CLI `xqc` (deterministic, offline, zero dependencies) | `skills/xqc-mode/scripts/xqc.mjs` | Node 18+ |
 | Kiro Power (skill + MCP + steering) | `plugin.json`, `mcp.json`, `dev.kiro/` | Kiro IDE, kiro-cli |
 
@@ -48,36 +89,36 @@ More in [`skills/xqc-mode/references/examples.md`](skills/xqc-mode/references/ex
 
 ## Install
 
-Replace `<owner>` with the GitHub account that hosts this repo.
-
 ### Claude Code
 
 ```sh
-/plugin marketplace add <owner>/xqc-mode
+/plugin marketplace add rhsiun/xqc-mode
 /plugin install xqc-mode@xqc-mode
 ```
 
-Then: `/xqc-mode:xqc zerg build a pong game in UE5 ...`, `/xqc-mode:unxqc <rambling prompt>`, or just say "xqc this: ...". To try it without installing: `claude --plugin-dir ./xqc-mode`.
+Then type `xqc: <prompt>` (or `/xqc-mode:xqc zerg: build a pong game in UE5 ...`) to run it, `xqc gen: <prompt>` or `/xqc-mode:xqc-gen ...` to only generate it, `/xqc-mode:unxqc <rambling prompt>` to translate. Saying "xqc this: ..." still gets you a hand-written rewrite from the skill. To try it without installing: `claude --plugin-dir ./xqc-mode`.
 
 ### Kiro (IDE and CLI) as a Power
 
-- IDE: Powers panel -> Add Custom Power -> Import power from a repository URL -> `https://github.com/<owner>/xqc-mode`.
-- CLI: `git clone https://github.com/<owner>/xqc-mode && kiro-cli powers install ./xqc-mode`
+- IDE: Powers panel -> Add Custom Power -> Import power from a repository URL -> `https://github.com/rhsiun/xqc-mode`.
+- CLI: `git clone https://github.com/rhsiun/xqc-mode && kiro-cli powers install ./xqc-mode`
 
-Then type `/xqc-mode <prompt>` or say "xqc this". For the subagent: `cp kiro/agents/xqc-rewriter.md ~/.kiro/agents/`.
+Then type `xqc: <prompt>`, `/xqc-mode <prompt>`, or say "xqc this". For the instant engine on `xqc:` (instead of the model writing the rewrite), add the prompt hook with `./install.sh kiro` (CLI) or `./install.sh kiro --project` (IDE workspace). For the subagent: `cp kiro/agents/xqc-rewriter.md ~/.kiro/agents/`.
 
 ### Codex
 
 ```sh
-codex plugin marketplace add <owner>/xqc-mode
+codex plugin marketplace add rhsiun/xqc-mode
 ```
 
-or skills only: `cp -R skills/xqc-mode ~/.agents/skills/`, then `$xqc-mode`.
+or skills only: `cp -R skills/xqc-mode ~/.agents/skills/`, then `$xqc-mode`. The plugin brings the `xqc:` hook along; run `/hooks` once to trust it.
 
 ### Skills only, any client
 
 ```sh
-./install.sh                 # kiro + claude + ~/.agents, copies
+./install.sh                 # kiro + claude + ~/.agents, copies; writes the Kiro xqc: hook, prints the others
+./install.sh kiro --project     # into ./.kiro, including the workspace hook the Kiro IDE reads
+./install.sh --no-hooks         # skills only, no Kiro hook file
 ./install.sh kiro claude --link
 ./install.sh claude --project   # into ./.claude of the current project
 ```
@@ -88,7 +129,7 @@ or skills only: `cp -R skills/xqc-mode ~/.agents/skills/`, then `$xqc-mode`.
 { "mcpServers": { "xqc": { "command": "node", "args": ["/absolute/path/to/xqc-mode/mcp/server.mjs"] } } }
 ```
 
-The server speaks both the legacy `initialize` handshake and the 2026-07-28 `server/discover` protocol, has no dependencies, and makes no network calls.
+Besides the tools it offers two MCP prompts, `xqc` (rewrite and act on it) and `xqc_gen` (rewrite only), each with one `request` argument that takes the same `options: prompt` form as the chat prefix. The server speaks both the legacy `initialize` handshake and the 2026-07-28 `server/discover` protocol, has no dependencies, and makes no network calls.
 
 ### CLI
 
@@ -118,7 +159,7 @@ The CLI is deterministic (same input and seed give the same output). It inserts 
 ## Development
 
 ```sh
-npm test            # rewrite fact-preservation, MCP protocol, manifest consistency
+npm test            # rewrite fact-preservation, directives + hook, MCP protocol, manifest consistency
 claude plugin validate .
 ```
 

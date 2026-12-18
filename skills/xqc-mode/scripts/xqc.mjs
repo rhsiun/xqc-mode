@@ -12,7 +12,7 @@
 import { fileURLToPath } from "node:url";
 import { readFileSync, realpathSync } from "node:fs";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 export const LEVELS = ["lockin", "cook", "zerg", "rage"];
 export const CENSOR = ["pg", "bleep", "raw"];
 export const MAX_AGENTS = 128;
@@ -377,7 +377,7 @@ const DONE = {
   investigation: "findings are reported with evidence and a clear answer",
   general: "the result is shown",
 };
-function translatorBlock(text, { agents, type }) {
+export function translatorBlock(text, { agents, type }) {
   const tasks = [], fences = [], ctx = [], qs = [];
   for (const s of splitSentences(text)) {
     const c = classify(s);

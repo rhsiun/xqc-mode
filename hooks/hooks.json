@@ -1,0 +1,12 @@
+{
+  "description": "xqc-mode: type `xqc: <prompt>` to run an xQc'd prompt in this chat, or `xqc gen: <prompt>` to only generate it",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/xqc-mode/scripts/hook.mjs\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

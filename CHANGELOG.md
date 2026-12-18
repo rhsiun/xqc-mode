@@ -2,7 +2,7 @@
 
 All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); each release on GitHub carries the matching section below.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-18
 
 ### Added
 - `yap` add-on (`xqc yap:`, `--yap`/`-y`, MCP `yap: true`): the long rambling version, modelled on his multi-minute dictations across all ten streams. It announces the yap, chains your asks with between-ask beats and content-free asides, restates your first ask, and ends with "Remember, <your first limit>" and a second closer. It never adds an ask: on stream, buried limits were the first thing his agents lost, so the rewrite repeats yours instead.

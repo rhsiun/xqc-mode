@@ -9,13 +9,13 @@
     "id": "1501580079"
   },
   "websiteUrl": "https://github.com/rhsiun/xqc-mode#readme",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "xqc-mode",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [

@@ -1,6 +1,6 @@
 {
   "name": "xqc-mode",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Prompt like xQc: rewrite prompts in his vibe-coding style, or translate them back. CLI + MCP server + agent skill. Zero dependencies.",
   "type": "module",
   "license": "MIT",

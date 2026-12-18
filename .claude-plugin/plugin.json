@@ -1,7 +1,7 @@
 {
   "name": "xqc-mode",
   "displayName": "xqc-mode",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Prompt like xQc: rewrite normal prompts in his Dec 2026 vibe-coding style (swarm it, zerg it, don't overcook, make no mistakes) and translate xQc-speak back into clean specs.",
   "author": {
     "name": "xqc-mode contributors"

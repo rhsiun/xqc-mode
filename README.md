@@ -8,16 +8,38 @@ It is built from about 450,000 words of machine transcripts across nine of his s
 
 Unofficial fan project. Not affiliated with or endorsed by xQc.
 
-## Use it right in the chat
+## Quick start
 
-No copy-paste round trip: type `xqc:` in front of a prompt and the model gets the xQc'd version and acts on it in the same chat.
+**Install (Claude Code, Node 18+)**, in your terminal:
 
-```text
-xqc: add dark mode to settings. don't touch the color tokens. add tests.
-xqc zerg think 12: build a 3D pong game in UE5. ball speeds up 10% per hit.
-xqc rage quiet: fix the login bug in src/auth.ts
-xqc gen zerg: build a pong game          <- only generate it, to copy somewhere else
+```sh
+claude plugin marketplace add rhsiun/xqc-mode && claude plugin install xqc-mode@xqc-mode
 ```
+
+or inside Claude Code: `/plugin marketplace add rhsiun/xqc-mode`, then `/plugin install xqc-mode@xqc-mode`. Start a new session and you're set. (Codex, Kiro and others: see [Install](#install).)
+
+**Use it:**
+
+1. **Run it: type `xqc:` before any prompt.** Claude rewrites it in xQc style, then does the work.
+   ```text
+   xqc: add a dark mode toggle to settings. don't touch the color tokens.
+   ```
+2. **Turn it up: put options before the colon**, in any order.
+   ```text
+   xqc zerg: build a pong game        <- level: lockin, cook (default), zerg, rage
+   xqc think: ...                     <- xQc prompt goes in Claude's thinking, reply stays clean
+   xqc quiet: ...                     <- don't show it, just do the work
+   xqc rage 8: ...                    <- agent cap for "swarm it"
+   xqc hand: ...                      <- Claude writes the rewrite itself (slower, funnier)
+   ```
+3. **Just generate it: `xqc gen: <prompt>`.** Shows the xQc'd prompt instantly, sends nothing to the model, costs no tokens. Copy it anywhere.
+4. **Translate back: `/xqc-mode:unxqc <rambling prompt>`.** Turns xQc-speak into a clean task list with constraints and limits.
+5. **Slash commands:** `/xqc-mode:xqc zerg: ...` (same as the prefix) and `/xqc-mode:xqc-gen ...` (generate only).
+6. **Plain English:** "xqc this: ...", "make this a rage prompt", "translate my slop".
+
+**TL;DR:** `xqc:` before any prompt. Add `zerg` or `rage` for more chaos, `gen` for just the text.
+
+## Options and where it works
 
 Options go between `xqc` and the colon, in any order:
 

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [18, 20, 22]
+        include:
+          - { os: windows-latest, node: 18 }
+          - { os: windows-latest, node: 22 }
+          - { os: macos-latest, node: 22 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run validate
+      - name: CLI smoke test (npx entry point)
+        run: npx --yes . -l zerg -s 1 "fix the login bug in src/auth.ts"
+
+  plugin:
+    name: claude plugin validate + installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate the Claude Code plugin
+        run: npx --yes @anthropic-ai/claude-code plugin validate .
+      - name: install.sh into a scratch project, then run the Kiro hook it wrote
+        run: |
+          set -eu
+          dir=$(mktemp -d)
+          cd "$dir"
+          sh "$GITHUB_WORKSPACE/install.sh" kiro claude agents --project
+          test -f .kiro/hooks/xqc-mode.json
+          node -e 'JSON.parse(require("fs").readFileSync(".kiro/hooks/xqc-mode.json","utf8"))'
+          out=$(USER_PROMPT='xqc zerg: fix a.js' node .kiro/skills/xqc-mode/scripts/hook.mjs --format kiro)
+          echo "$out" | grep -q '<xqc_prompt level="zerg">'
+          # a second run must not overwrite
+          sh "$GITHUB_WORKSPACE/install.sh" kiro --project | grep -q 'skip'

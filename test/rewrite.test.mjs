@@ -160,3 +160,22 @@ test("extractFacts is clean and linear", () => {
   extractFacts("a".repeat(20000) + " " + "b/".repeat(5000));
   assert.ok(Date.now() - t < 200);
 });
+
+test("tiny asks at cook get no swarm or git scaffolding; zerg/rage and explicit caps keep it", () => {
+  for (const seed of SEEDS) {
+    for (const p of ["test", "fix a.js", "deploy it now"]) assert.doesNotMatch(rewrite(p, { seed }), /swarm|zerg|git thing|\bagents?\b/i, `${p}/${seed}`);
+    assert.match(rewrite("test", { level: "rage", seed }), /\b20 agents\b/);
+    assert.match(rewrite("test", { level: "zerg", seed }), /\b20 agents\b/);
+    assert.match(rewrite("fix a.js", { agents: 3, seed }), /\b3 agents\b/);
+  }
+});
+
+test("zerg asks for screenshots only when there is something to look at", () => {
+  for (const seed of [...SEEDS, "e", "f", "g", "h"]) {
+    for (const p of ["Fix the race condition in queue.go.", "Investigate why p99 latency jumped.", "Refactor src/parse.ts to async/await."])
+      assert.doesNotMatch(rewrite(p, { level: "zerg", seed }), /screenshot/i, `${p}/${seed}`);
+    assert.match(rewrite("Fix the race condition in queue.go.", { level: "zerg", seed }), /checkpoint|little updates/i);
+  }
+  const shots = ["a", "b", "c", "d"].filter((seed) => /screenshot/i.test(rewrite("Add a navbar to the landing page.", { level: "zerg", seed })));
+  assert.ok(shots.length === 4, "web tasks keep screenshot checkpoints");
+});

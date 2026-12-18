@@ -113,12 +113,12 @@ function workRules(n) {
  * Returns { kind: "display", text } for a fast generate-only directive (show this text to the user verbatim, no model turn),
  * or { kind: "context", text } for everything else (inject into the model's context).
  */
-export function buildTurn(d, { skillPath } = {}) {
+export function buildTurn(d, { skillPath, seed } = {}) {
   const n = normAgents(d.agents, d.level);
   const type = taskType(d.prompt);
   const skill = skillPath ? `the xqc-mode skill (${skillPath})` : "the xqc-mode skill";
   if (d.engine === "fast") {
-    const xq = rewrite(d.prompt, { level: d.level, agents: d.agents, censor: d.censor });
+    const xq = rewrite(d.prompt, { level: d.level, agents: d.agents, censor: d.censor, seed });
     const tr = translatorBlock(d.prompt, { agents: n, type });
     if (d.gen) return { kind: "display", text: d.both ? `${xq}\n\n${tr}` : xq, level: d.level };
     const lines = [
@@ -160,7 +160,8 @@ export function mightBeDirective(prompt) {
  * Returns null (not ours: pass through), { action: "context", text } (add to the model's context for this turn),
  * or { action: "block", text } (stop the prompt and show text to the user; no model turn).
  */
-export function decide(prompt, { env = {}, skillPath } = {}) {
+/** seed: vary the phrasing per prompt (hooks pass the client's prompt/turn id); omit for a deterministic result. */
+export function decide(prompt, { env = {}, skillPath, seed } = {}) {
   if (!mightBeDirective(prompt)) return null;
   const defaults = defaultsFrom(env);
   const slash = prompt.match(SLASH);
@@ -168,7 +169,7 @@ export function decide(prompt, { env = {}, skillPath } = {}) {
   if (!d) return null;
   if (d.error) return { action: "block", text: `xqc-mode: ${d.error}` };
   if (slash?.[1]) d.gen = true;
-  const t = buildTurn(d, { skillPath });
+  const t = buildTurn(d, { skillPath, seed });
   if (t.kind === "display") return { action: "block", text: `xQc'd prompt (${t.level}), generated offline. Nothing was sent to the model:\n\n${t.text}`, echo: `xqc-mode: ${echoInstruction(t.text)}` };
   return { action: "context", text: t.text };
 }

@@ -1,5 +1,7 @@
 # xqc-mode: prompt like xQc
 
+[![CI](https://github.com/rhsiun/xqc-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/rhsiun/xqc-mode/actions/workflows/ci.yml)
+
 > "When I say swarm it, it means sub agents out the wazoo. Bang, bang, bang. Everybody's in line." (xQc, Dec 11, 2026)
 
 **xqc-mode** rewrites a normal prompt in the style xQc used while building games live with Claude Code and Codex in December 2026: voice-dictation rambling, "I want you to..." chains, repeated scope fences, "don't overcook", "swarm it", "zerg it", "launch it so I can play it", "and make no mistakes". It also runs the other way: the **translator** he asked for on stream, which turns xQc-speak back into a clean spec.
@@ -17,6 +19,12 @@ claude plugin marketplace add rhsiun/xqc-mode && claude plugin install xqc-mode@
 ```
 
 or inside Claude Code: `/plugin marketplace add rhsiun/xqc-mode`, then `/plugin install xqc-mode@xqc-mode`. Start a new session and you're set. (Codex, Kiro and others: see [Install](#install).)
+
+**Just want a taste first?** No install, any terminal with Node 18+:
+
+```sh
+npx github:rhsiun/xqc-mode -l rage "fix the login bug"
+```
 
 **Use it:**
 
@@ -65,7 +73,7 @@ Where it works:
 | Codex (plugin) | Built in: Codex loads the same `hooks/hooks.json`. Approve it once with `/hooks` (Codex asks you to trust every plugin hook, and again after an update changes it). `gen` blocks the prompt and shows the result, like Claude Code. |
 | Kiro IDE and kiro-cli | `./install.sh kiro --project` (IDE: workspace hooks) or `./install.sh kiro` (CLI: `~/.kiro/hooks`) writes `.kiro/hooks/xqc-mode.json`. Kiro shows a blocked prompt's reason only in the hook panel, so there `gen` asks the model to print the prompt verbatim (one short turn). |
 | Skills-only installs | `./install.sh claude` / `./install.sh agents` print a hook snippet with the right path for `~/.claude/settings.json` / `~/.codex/hooks.json`. |
-| Any MCP client | MCP prompts `xqc` and `xqc_gen` (Claude Desktop: the + menu; Claude Code: `/mcp__xqc__xqc "zerg think: ..."`, quoted, because Claude Code splits MCP prompt arguments on spaces). |
+| Any MCP client | MCP prompts `xqc` and `xqc_gen`. Claude Desktop: the + menu. Claude Code: `/mcp__xqc__xqc "zerg think: ..."` when you added the server yourself, or `/mcp__plugin_xqc-mode_xqc__xqc "..."` with the plugin installed (plugin users mostly want `xqc:` instead). Quote the request: Claude Code splits MCP prompt arguments on spaces. |
 | Anything with the skill but no hook | The skill recognizes the `xqc:` prefix and does the same by hand. |
 
 All hooks run one script, `skills/xqc-mode/scripts/hook.mjs`, which works out which client called it (or takes `--format claude|codex|kiro`). It exits in milliseconds on messages that aren't directives, and on any internal error it lets the prompt through untouched.
@@ -156,6 +164,7 @@ Besides the tools it offers two MCP prompts, `xqc` (rewrite and act on it) and `
 ### CLI
 
 ```sh
+npx github:rhsiun/xqc-mode "add dark mode to settings"   # no install
 npm install -g ./xqc-mode     # or: node skills/xqc-mode/scripts/xqc.mjs ...
 xqc "add dark mode to settings. don't touch the color tokens. add tests."
 xqc -l zerg -a 12 --both "build a 3D pong game in UE5. ball speeds up 10% per hit."

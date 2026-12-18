@@ -29,5 +29,7 @@ for (const [name, srv] of Object.entries(cp.mcpServers || {})) {
   if (!f || !existsSync(new URL(f, root))) errors.push(`plugin MCP server ${name} points at a missing file`);
 }
 if (!cp.mcpServers?.xqc) errors.push(".claude-plugin/plugin.json must declare the xqc MCP server (root .mcp.json is the dev/project config)");
+// `npx xqc-mode` needs a bin named after the package
+if (!pkg.bin?.[pkg.name]) errors.push(`package.json bin must include "${pkg.name}" so npx can find the CLI`);
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
 console.log("manifests consistent:", names.skill, versions.pkg, `(description ${desc.length} chars, ${skill.split("\n").length} lines)`);

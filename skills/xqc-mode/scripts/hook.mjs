@@ -31,12 +31,20 @@ const prompt = fromEnv ? process.env.USER_PROMPT : typeof input?.prompt === "str
 try {
   const { decide, mightBeDirective } = await import(pathToFileURL(join(HERE, "directive.mjs")).href);
   if (!mightBeDirective(prompt)) process.exit(0); // cheap exit before any real work
-  const r = decide(prompt, { env: process.env, skillPath: join(HERE, "..", "SKILL.md") });
+  const r = decide(prompt, { env: process.env, skillPath: join(HERE, "..", "SKILL.md"), seed: seedFor(input) });
   if (!r) process.exit(0);
   emit(r, resolveFormat(fmtArg));
 } catch (e) {
   process.stderr.write(`xqc-mode hook: ${e?.message || e}\n`);
   process.exit(0);
+}
+
+// Fresh phrasing per prompt: Claude Code sends prompt_id, Codex turn_id; Kiro only a session id (or nothing), so add the time.
+function seedFor(inp) {
+  const id = inp && typeof inp === "object" ? inp.prompt_id || inp.turn_id : undefined;
+  if (typeof id === "string" && id) return id;
+  if (fromEnv || (inp && typeof inp.session_id === "string")) return `${inp?.session_id || "kiro"}:${Date.now()}`;
+  return undefined; // no ids at all: deterministic, same prompt gives the same rewrite
 }
 
 function resolveFormat(f) {

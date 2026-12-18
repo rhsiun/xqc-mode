@@ -9,10 +9,12 @@ const HOOK = fileURLToPath(new URL("../skills/xqc-mode/scripts/hook.mjs", import
 const D = defaultsFrom({});
 const parse = (t, o = {}) => parseDirective(t, { defaults: D, ...o });
 
+// The real environment (Windows needs SystemRoot etc.) minus anything that changes the hook's behaviour.
+const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|USER_PROMPT|XQC_.*)$/.test(k)));
 // run the hook; `stdin` is the raw stdin text (default: Claude/Codex-style JSON with the prompt)
 function runHook(prompt, { env = {}, args = [], stdin, extra = {} } = {}) {
   const input = stdin !== undefined ? stdin : JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, ...extra });
-  const r = spawnSync(process.execPath, [HOOK, ...args], { input, env: { PATH: process.env.PATH, ...env }, encoding: "utf8", timeout: 5000 });
+  const r = spawnSync(process.execPath, [HOOK, ...args], { input, env: { ...BASE_ENV, ...env }, encoding: "utf8", timeout: 5000 });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout;
 }
@@ -127,7 +129,17 @@ test("hook (Kiro): plain-text context from USER_PROMPT or stdin, gen becomes a v
   assert.equal(runHook("", { env: { USER_PROMPT: "hello" }, args: ["--format", "kiro"], stdin: "" }), "");
   // stdin left open (no input ever arrives): with USER_PROMPT set the hook must not block on it
   const t = Date.now();
-  const r = spawnSync(process.execPath, ["-e", `const c=require("child_process").spawn(process.execPath,[${JSON.stringify(HOOK)},"--format","kiro"],{env:{PATH:process.env.PATH,USER_PROMPT:"xqc: fix a.js"},stdio:["pipe","pipe","inherit"]});let o="";c.stdout.on("data",d=>o+=d);c.on("close",()=>{console.log(o.length>0?"ok":"empty");process.exit(0)})`], { encoding: "utf8", timeout: 5000 });
+  const r = spawnSync(process.execPath, ["-e", `const c=require("child_process").spawn(process.execPath,[${JSON.stringify(HOOK)},"--format","kiro"],{env:{...process.env,USER_PROMPT:"xqc: fix a.js"},stdio:["pipe","pipe","inherit"]});let o="";c.stdout.on("data",d=>o+=d);c.on("close",()=>{console.log(o.length>0?"ok":"empty");process.exit(0)})`], { env: BASE_ENV, encoding: "utf8", timeout: 5000 });
   assert.equal(r.stdout.trim(), "ok");
   assert.ok(Date.now() - t < 4000);
+});
+
+test("hook: fresh phrasing per prompt id, stable for the same id, deterministic without ids", () => {
+  const p = "xqc: Add a dark mode toggle to the settings page. Persist it in localStorage. Add tests.";
+  const ctx = (extra) => hook(p, CLAUDE, { extra }).hookSpecificOutput.additionalContext;
+  const outs = new Set(["a", "b", "c", "d", "e", "f"].map((id) => ctx({ prompt_id: id })));
+  assert.ok(outs.size >= 3, "prompt ids should vary the phrasing");
+  assert.equal(ctx({ prompt_id: "a" }), ctx({ prompt_id: "a" }));
+  assert.equal(ctx({}), ctx({}));
+  assert.notEqual(hook(p, {}, { extra: { turn_id: "t1" } }).hookSpecificOutput.additionalContext, hook(p, {}, { extra: { turn_id: "t2" } }).hookSpecificOutput.additionalContext);
 });

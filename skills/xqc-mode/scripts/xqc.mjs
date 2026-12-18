@@ -12,7 +12,7 @@
 import { fileURLToPath } from "node:url";
 import { readFileSync, realpathSync } from "node:fs";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 export const LEVELS = ["lockin", "cook", "zerg", "rage"];
 export const CENSOR = ["pg", "bleep", "raw"];
 export const MAX_AGENTS = 128;
@@ -242,6 +242,7 @@ const BANK = {
   loop: ["And hill climb loop it, self audit with a new agent over and over, until you can't tell the difference from the reference.",
          "Gauntlet loop it until a new agent says it looks like the reference."],
   checkpoint: ["Give me a checkpoint with a screenshot of your progress.", "Give me little updates, screenshots, so I know where my tokens are going."],
+  checkpointText: ["Give me a checkpoint update on your progress.", "Give me little updates so I know where my tokens are going."], // nothing to screenshot
   closer: {
     lockin: ["Lock in.", "Go.", "And make no mistakes.", "Start with this and we'll check back in later."],
     cook: ["And make no mistakes.", "Bang. Finished.", "Send it.", "Lock in.", "Get cooking on that.", "Just cook with this."],
@@ -344,17 +345,20 @@ export function rewrite(prompt, opts = {}) {
   });
 
   const doWork = taskIdx > 0;
+  // A tiny ask ("test", "fix a.js") at the default level gets no swarm or git scaffolding unless a cap was asked for;
+  // zerg and rage keep it, since picking them asks for the chaos.
+  const lean = level === "cook" && opts.agents === undefined && text.split(/\s+/).length <= 3;
   if (doWork && !wantsPolish && !fences.length) say(R.pick(BANK.simple));
   else if (doWork && !wantsPolish && level !== "lockin" && R.chance(0.4)) say(R.pick(BANK.simple));
-  if (doWork && CODEY.has(type) && level !== "lockin" && R.chance(0.75)) say(R.pick(BANK.git));
+  if (doWork && !lean && CODEY.has(type) && level !== "lockin" && R.chance(0.75)) say(R.pick(BANK.git));
 
-  if (doWork && level !== "lockin" && !(type === "writing" && level === "cook")) {
+  if (doWork && !lean && level !== "lockin" && !(type === "writing" && level === "cook")) {
     if (type === "investigation" && level === "zerg") say(R.pick(BANK.research(N)));
     else say(R.pick(BANK.swarm[level](N, C)));
   }
   if (level === "zerg" && doWork) {
     if (hasRef) say(R.pick(BANK.loop));
-    if (type !== "writing") say(R.pick(BANK.checkpoint));
+    if (type !== "writing") say(R.pick(type === "web" || type === "game" ? BANK.checkpoint : BANK.checkpointText));
   }
   if ((level === "zerg" || level === "rage") && doWork && R.chance(0.5)) say(R.pick(BANK.budget));
   if (level === "rage" && doWork) {

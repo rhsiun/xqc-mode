@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "xqc-mode",
   "display_name": "xqc-mode",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Prompt like xQc: rewrite prompts in his vibe-coding style (swarm it, zerg it, make no mistakes) and run them, or translate them back.",
   "long_description": "xqc-mode rewrites a normal prompt in the style xQc used while vibe-coding games live with Claude Code and Codex in December 2026, and translates that style back into a clean spec. Every fact of your prompt (numbers, paths, names, constraints) is kept; the voice goes around the content. Use the prompts `xqc` (rewrite your request and have Claude act on it) and `xqc_gen` (just the rewrite), or the tools `xqc_rewrite`, `xqc_translate` and `xqc_style_guide`. Offline, no network calls, no dependencies.",
   "author": {

@@ -10,9 +10,9 @@
 // runs over user content after insertion. Fenced code blocks pass through untouched.
 
 import { fileURLToPath } from "node:url";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.4.1";
 export const LEVELS = ["lockin", "cook", "zerg", "rage"];
 export const CENSOR = ["pg", "bleep", "raw"];
 export const MAX_AGENTS = 128;
@@ -490,6 +490,7 @@ export function unxqc(input) {
 const HELP = `xqc-mode ${VERSION}: prompt like xQc
 
 Usage: xqc [options] [prompt...]      (reads stdin when no prompt is given)
+       xqc mcp                        start the MCP server on stdio (npx -y xqc-mode mcp)
 
   -l, --level <lvl>   lockin | cook (default) | zerg | rage
   -a, --agents <n>    agent cap to state, 1-${MAX_AGENTS} (default 4; zerg and rage 20)
@@ -524,7 +525,15 @@ export function parseArgs(argv) {
   return o;
 }
 
-function main() {
+async function main() {
+  const argv = process.argv.slice(2);
+  if (argv.length === 1 && argv[0] === "mcp") {
+    // The MCP server ships next to the skill in the npm package and the plugin, not in skill-only installs.
+    const server = new URL("../../../mcp/server.mjs", import.meta.url);
+    if (!existsSync(fileURLToPath(server))) { process.stderr.write("xqc mcp: the MCP server is not part of this install; use npx -y xqc-mode mcp\n"); process.exit(2); }
+    await import(server.href);
+    return;
+  }
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (e) { process.stderr.write(e.message + "\n\n" + HELP); process.exit(2); }
   if (o.help) { process.stdout.write(HELP); return; }

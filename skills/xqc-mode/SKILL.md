@@ -4,7 +4,7 @@ description: Rewrite a normal prompt in xQc's December 2026 vibe-coding promptin
 license: MIT
 compatibility: Any agent that reads Agent Skills. The optional helper script needs Node.js 18 or newer.
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
   author: "xqc-mode contributors"
 ---
 

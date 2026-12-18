@@ -1,13 +1,18 @@
 {
   "name": "xqc-mode",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Prompt like xQc: rewrite prompts in his vibe-coding style, or translate them back. CLI + MCP server + agent skill. Zero dependencies.",
   "type": "module",
   "license": "MIT",
+  "mcpName": "io.github.rhsiun/xqc-mode",
+  "author": "Zedong Xun (https://github.com/rhsiun)",
+  "homepage": "https://github.com/rhsiun/xqc-mode#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/rhsiun/xqc-mode.git" },
+  "bugs": { "url": "https://github.com/rhsiun/xqc-mode/issues" },
   "bin": { "xqc-mode": "skills/xqc-mode/scripts/xqc.mjs", "xqc": "skills/xqc-mode/scripts/xqc.mjs", "xqc-mcp": "mcp/server.mjs" },
   "exports": "./skills/xqc-mode/scripts/xqc.mjs",
   "engines": { "node": ">=18" },
   "files": ["skills", "mcp", "hooks", "commands", "agents", "kiro", "dev.kiro", ".claude-plugin", "plugin.json", "mcp.json", ".mcp.json", "install.sh", "install.ps1", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"],
   "scripts": { "test": "node test/run.mjs", "validate": "node test/validate.mjs", "build:mcpb": "node scripts/build-mcpb.mjs" },
-  "keywords": ["xqc", "prompt", "mcp", "agent-skill", "claude-code", "kiro", "codex"]
+  "keywords": ["xqc", "prompt", "prompt-engineering", "vibe-coding", "mcp", "mcp-server", "agent-skill", "claude-code", "claude-code-plugin", "kiro", "codex"]
 }

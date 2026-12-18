@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 
 const SERVER = fileURLToPath(new URL("../mcp/server.mjs", import.meta.url));
 
-function session(messages) {
+const CLI = fileURLToPath(new URL("../skills/xqc-mode/scripts/xqc.mjs", import.meta.url));
+
+function session(messages, args = [SERVER]) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"] });
+    const p = spawn(process.execPath, args, { stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
     p.stdout.on("data", (d) => (out += d));
     p.on("error", reject);
@@ -95,4 +97,14 @@ test("MCP prompts: list and get", async () => {
   assert.match(r[3].result.messages[0].content.text, /^Reply with exactly[\s\S]*fix the login bug[\s\S]*Up to 20 agents/);
   assert.equal(r[4].error.code, -32602);
   assert.equal(r[5].error.code, -32602);
+});
+
+test("`xqc mcp` (the npm entry point: npx -y xqc-mode mcp) starts the same server", async () => {
+  const r = await session([
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } },
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+  ], [CLI, "mcp"]);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].result.serverInfo.name, "xqc-mode");
+  assert.deepEqual(r[1].result.tools.map((t) => t.name).sort(), ["xqc_rewrite", "xqc_style_guide", "xqc_translate"]);
 });

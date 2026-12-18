@@ -2,11 +2,16 @@
 
 All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); each release on GitHub carries the matching section below.
 
-## [Unreleased]
+## [0.4.1] - 2026-12-18
+
+### Added
+- Published on npm: `npx xqc-mode "..."` runs the rewriter with no install, and `npx -y xqc-mode mcp` starts the MCP server for any MCP client.
+- Listed in the official MCP Registry as `io.github.rhsiun/xqc-mode`.
 
 ### Changed
 - The README demo and the social preview now show xqc-mode inside Claude Code: a real session with the plugin (recorded by `scripts/capture-demo.sh`, transcript in `docs/demo-session.json`), rendered by `scripts/make-demo.mjs`, which fails if any text drifts from the transcript.
 - "SWARM" meme image at the top of the README (`docs/swarm.jpg`).
+- `LICENSE` is now the plain MIT text, so GitHub and package directories detect it; the note about quoted stream excerpts moved to `NOTICE`.
 
 ## [0.4.0] - 2026-12-17
 
@@ -59,7 +64,7 @@ All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); 
 ### Added
 - First release: the `xqc-mode` agent skill (style guide, phrasebook, worked examples), the offline `xqc` CLI, the MCP server (`xqc_rewrite`, `xqc_translate`, `xqc_style_guide`), the Claude Code plugin (slash commands, subagent) and the Kiro Power.
 
-[Unreleased]: https://github.com/rhsiun/xqc-mode/compare/v0.4.0...HEAD
+[0.4.1]: https://github.com/rhsiun/xqc-mode/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/rhsiun/xqc-mode/releases/tag/v0.4.0
 [0.3.1]: https://github.com/rhsiun/xqc-mode/compare/68538d3...40c75ac
 [0.3.0]: https://github.com/rhsiun/xqc-mode/compare/68538d3...981023d

@@ -28,7 +28,7 @@ or inside Claude Code: `/plugin marketplace add rhsiun/xqc-mode`, then `/plugin 
 **Just want a taste first?** No install, any terminal with Node 18+:
 
 ```sh
-npx github:rhsiun/xqc-mode -l rage "fix the login bug"
+npx xqc-mode -l rage "fix the login bug"
 ```
 
 **Use it:**
@@ -175,17 +175,21 @@ Switches: `-Link` (junctions, no admin needed), `-Force`, `-Project`, `-NoHooks`
 
 ### MCP server only
 
+Any MCP client, straight from npm:
+
 ```json
-{ "mcpServers": { "xqc": { "command": "node", "args": ["/absolute/path/to/xqc-mode/mcp/server.mjs"] } } }
+{ "mcpServers": { "xqc": { "command": "npx", "args": ["-y", "xqc-mode", "mcp"] } } }
 ```
+
+Or from a clone: `{ "command": "node", "args": ["/absolute/path/to/xqc-mode/mcp/server.mjs"] }`. It is also listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.rhsiun/xqc-mode`.
 
 Besides the tools it offers two MCP prompts, `xqc` (rewrite and act on it) and `xqc_gen` (rewrite only), each with one `request` argument that takes the same `options: prompt` form as the chat prefix. The server speaks both the legacy `initialize` handshake and the 2026-07-28 `server/discover` protocol, has no dependencies, and makes no network calls.
 
 ### CLI
 
 ```sh
-npx github:rhsiun/xqc-mode "add dark mode to settings"   # no install
-npm install -g ./xqc-mode     # or: node skills/xqc-mode/scripts/xqc.mjs ...
+npx xqc-mode "add dark mode to settings"   # no install
+npm install -g xqc-mode     # or: node skills/xqc-mode/scripts/xqc.mjs ...
 xqc "add dark mode to settings. don't touch the color tokens. add tests."
 xqc -l zerg -a 12 --both "build a 3D pong game in UE5. ball speeds up 10% per hit."
 xqc -l rage --censor bleep "refactor api/auth.js to async/await"

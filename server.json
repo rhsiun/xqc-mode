@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rhsiun/xqc-mode",
+  "title": "xqc-mode",
+  "description": "Rewrite prompts in xQc's vibe-coding style (swarm it, zerg it) and translate them back.",
+  "repository": {
+    "url": "https://github.com/rhsiun/xqc-mode",
+    "source": "github",
+    "id": "1501580079"
+  },
+  "websiteUrl": "https://github.com/rhsiun/xqc-mode#readme",
+  "version": "0.4.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "xqc-mode",
+      "version": "0.4.1",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp", "description": "Start the MCP server instead of the CLI." }
+      ],
+      "environmentVariables": [
+        { "name": "XQC_LEVEL", "description": "Default level for the xqc prompts: lockin, cook, zerg or rage.", "isRequired": false, "format": "string", "default": "cook", "choices": ["lockin", "cook", "zerg", "rage"] },
+        { "name": "XQC_SHOW", "description": "Where the xqc prompt shows the xQc'd prompt: output, thinking or quiet.", "isRequired": false, "format": "string", "default": "output", "choices": ["output", "thinking", "quiet"] }
+      ]
+    }
+  ]
+}

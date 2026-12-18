@@ -1,0 +1,3 @@
+# Keep LF everywhere (Windows checkouts too): install.sh breaks under sh with CRLF, and the manifests are parsed as LF.
+* text=auto eol=lf
+*.png binary

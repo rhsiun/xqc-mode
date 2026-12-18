@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 const j = (p) => JSON.parse(readFileSync(new URL("../" + p, import.meta.url), "utf8"));
 const pkg = j("package.json"), cp = j(".claude-plugin/plugin.json"), ap = j("plugin.json"), mk = j(".claude-plugin/marketplace.json"), cx = j(".agents/plugins/marketplace.json");
-const skill = readFileSync(new URL("../skills/xqc-mode/SKILL.md", import.meta.url), "utf8");
+const skill = readFileSync(new URL("../skills/xqc-mode/SKILL.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const fm = skill.match(/^---\n([\s\S]*?)\n---/)[1];
 const keys = [...fm.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]);
 const errors = [];

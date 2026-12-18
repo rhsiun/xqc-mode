@@ -179,3 +179,60 @@ test("zerg asks for screenshots only when there is something to look at", () => 
   const shots = ["a", "b", "c", "d"].filter((seed) => /screenshot/i.test(rewrite("Add a navbar to the landing page.", { level: "zerg", seed })));
   assert.ok(shots.length === 4, "web tasks keep screenshot checkpoints");
 });
+
+// ---------- yap and jargon add-ons (references/style-guide.md sections 7 and 8) ----------
+const TECH = ["Add occlusion culling and LODs to the city map. Keep 60 FPS on mid laptops. Don't change the art style.",
+  "Make the office room photorealistic with PBR materials and global illumination. Fix the z-fighting on the ceiling vents. Don't touch the Hank AI.",
+  "Refactor the netcode to be server-authoritative with lag compensation. Keep the tick rate at 64. No new dependencies."];
+const ADDONS = [{ yap: true }, { jargon: true }, { yap: true, jargon: true }];
+
+test("yap and jargon keep every fact at every level", () => {
+  for (const p of [...PROMPTS, ...TECH]) for (const level of LEVELS) for (const a of ADDONS) for (const seed of SEEDS) {
+    const out = rewrite(p, { level, seed, ...a });
+    for (const f of extractFacts(p)) assert.ok(out.includes(f), `[${level}/${JSON.stringify(a)}/${seed}] lost ${JSON.stringify(f)} in: ${out}`);
+  }
+});
+
+test("jargon only ever echoes the user's own technical terms (never adds a technique)", () => {
+  const TERM = /\b(?:PBR|albedo|roughness|specular|normal maps?|subsurface scattering|ambient occlusion|global illumination|Lumen|Nanite|ray[- ]trac\w+|DLSS|bloom|LODs?|culling|shaders?|retopolog\w+|rig(?:ged|ging)?|IK|navmesh|netcode|tick rate|FPS|caching|Docker)\b/gi;
+  for (const p of [...PROMPTS, ...TECH]) for (const level of LEVELS) for (const a of ADDONS) for (const seed of SEEDS) {
+    const mine = new Set((p.match(TERM) || []).map((t) => t.toLowerCase()));
+    for (const t of rewrite(p, { level, seed, ...a }).match(TERM) || []) assert.ok(mine.has(t.toLowerCase()), `added "${t}" to: ${p}`);
+  }
+});
+
+test("yap ends by restating the user's first limit (or first ask), and is longer than the plain rewrite", () => {
+  for (const seed of SEEDS) {
+    const out = rewrite(TECH[0], { level: "cook", yap: true, seed });
+    assert.match(out, /remember, don't change the art style\./i);
+    assert.ok(out.length > rewrite(TECH[0], { level: "cook", seed }).length + 80);
+    assert.match(rewrite("Write a haiku about rain.", { yap: true, seed }), /remember, I want you to write a haiku about rain\./i);
+  }
+});
+
+test("jargon hedges the user's first term and stacks two or more; realism asks get his realism line", () => {
+  const out = rewrite(TECH[1], { jargon: true, seed: "a" });
+  assert.match(out, /PBR/); assert.match(out, /PBR, global illumination, z-fighting/);
+  assert.match(out, /real life/i);
+  assert.match(rewrite("Fix the slow dashboard page.", { jargon: true, seed: "a" }), /word for this/i);
+});
+
+test("translator: a yap/jargon rewrite decodes to the original tasks with no filler left over", () => {
+  for (const p of [...PROMPTS, ...TECH]) for (const level of LEVELS) for (const a of ADDONS) for (const seed of SEEDS) {
+    const back = unxqc(rewrite(p, { level, seed, ...a }));
+    const ctx = (back.match(/^Context: (.*)$/m) || [, ""])[1];
+    for (const s of ctx.split(/(?<=[.!?])\s+/).filter(Boolean)) {
+      const probe = s.toLowerCase().replace(/[.!?]$/, "").slice(0, 20);
+      assert.ok(p.toLowerCase().includes(probe), `[${level}/${JSON.stringify(a)}/${seed}] filler leaked into Context: "${s}"\n${back}`);
+    }
+  }
+});
+
+test("translator follows his corrections and relays, like on stream", () => {
+  const out = unxqc("Okay. Here is what we are gonna do. I want you to add view bobbing. The first wave is rats. Nope, scratch that, the first wave is cockroaches. " +
+    "Heckler alert. Chat says use Lumen and Nanite. Also add 11 Labs sounds for steps. Forget what I just said. Chat, am I lagging? Okay, anyway. " +
+    "Don't touch the Hank AI. Remember, don't touch the Hank AI. And swarm it. That's it. I'm done.");
+  assert.match(out, /cockroaches/); assert.doesNotMatch(out, /rats/);
+  assert.match(out, /Use Lumen and Nanite/); assert.doesNotMatch(out, /heckler|lagging|11 Labs|I'm done/i);
+  assert.equal(out.match(/Hank AI/g).length, 1);
+});

@@ -77,3 +77,27 @@ Working rules:
 - Verify the result before reporting done.
 Done when: the map is playable in Studio and the island is resized.
 ```
+
+## 7. Feature list, `cook` + `yap`
+
+A yap may ramble, restate and lose its place, but it carries exactly the user's asks and limits. No new asks, no "fill in the blanks".
+
+**Input**
+> Add a pause menu to the game with resume, settings and quit. Settings needs a volume slider and a sensitivity slider. Pressing Escape opens it. Don't change the main menu. Keep it under 200 lines.
+
+**Output**
+```text
+Okay. Okay. I'm about to yap for a while. You need to listen. I'm going to send you a bunch of stuff to do, and you have to do all of it. So, I want you to add a pause menu to the game. Resume, settings and quit. Three buttons, right? Resume, settings, quit. Okay, so that's done. What else? Oh yeah. The settings. Settings needs a volume slider and a sensitivity slider. A volume slider, and a sensitivity slider, you know what I mean? Hold on. Hold on. Pressing Escape opens it. Escape. You press Escape, the menu opens. Sorry, I'm rambling. Don't change the main menu. We're not doing that. We are NOT touching the main menu. And keep it under 200 lines. Under 200. Don't overcook it, it's the bones, man. Do the git thing first. And swarm it, up to 4 agents, on the parts that don't step on each other. Then launch a playtest so I can press Escape and see it myself. Bang. Finished. Remember, don't change the main menu. Under 200 lines. That's it. I'm done.
+```
+
+## 8. Graphics pass, `zerg` + `jargon`
+
+Only the terms the user wrote (here PBR, ambient occlusion, LODs, 60 FPS) get his treatment. Nothing like ray tracing or Nanite is added.
+
+**Input**
+> Give the warehouse level PBR materials and ambient occlusion. Add LODs to the crates and shelves. Hold 60 FPS on a GTX 1660. Don't touch the lighting rig.
+
+**Output**
+```text
+Okay. Me and you here, this is the board of directors table, okay? I want you to give the warehouse level PBR materials. PBR. Physically based whatever, you know the one. And ambient occlusion, whatever it's called, I don't even know what that is. Just do it. That one's for the visuals guys. Also, I want you to add LODs to the crates and shelves. That one's for the optimization guys. And it has to hold 60 FPS on a GTX 1660. 60 FPS. On a 1660. Don't touch the lighting rig. We're not doing that. We are not doing that. PBR, ambient occlusion, LODs, all that. Slam that in. Now zerg it. Zerging is swarming times ten, as many agents as you can, up to 20. Give me a checkpoint with a screenshot so I know where my tokens are going. Then spawn me in so I can walk the warehouse and see the frame rate. Get cooking, and I'll see you at your next checkpoint.
+```

@@ -2,6 +2,15 @@
 
 All notable changes to xqc-mode. Versions follow [semver](https://semver.org/); each release on GitHub carries the matching section below.
 
+## [Unreleased]
+
+### Added
+- `yap` add-on (`xqc yap:`, `--yap`/`-y`, MCP `yap: true`): the long rambling version, modelled on his multi-minute dictations across all ten streams. It announces the yap, chains your asks with between-ask beats and content-free asides, restates your first ask, and ends with "Remember, <your first limit>" and a second closer. It never adds an ask: on stream, buried limits were the first thing his agents lost, so the rewrite repeats yours instead.
+- `jargon` add-on (`xqc jargon:`, `--jargon`, MCP `jargon: true`): wraps the technical terms you wrote his way (the "whatever it's called" hedge, a term stack, his realism line). It never adds a technique you didn't name. Aliases: `ramble`/`yapping`/`long` and `nerd`/`tech`/`technical`.
+- Both combine with any level, e.g. `xqc zerg yap jargon: ...`.
+- Translator: follows his corrections ("nope, scratch that", "forget what I just said", "not VHS, CRT"), turns chat/heckler relays into the actual ask ("Chat says use Lumen and Nanite" -> "Use Lumen and Nanite."), drops asides and sign-offs, and decodes realism asks into a working rule. It also no longer leaves rewrite filler in `Context` ("If it's bad we can revert.", "Zerging is swarming times ten.", "Work on this.").
+- Style guide: the Dec 17 stream, its new vocabulary (pre-cook/cook, human audit, run it in tandem, hill climb over gauntlet loop) and rates, plus sections 7 (yap prompts) and 8 (jargon prompts) with measured lengths and what went wrong. New phrasebook sections and worked examples 7 and 8.
+
 ## [0.4.1] - 2026-12-18
 
 ### Added

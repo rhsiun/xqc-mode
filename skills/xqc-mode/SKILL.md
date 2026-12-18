@@ -31,7 +31,7 @@ The user types `xqc[ options]: <prompt>` and wants the work done now, from the x
 
 Otherwise:
 
-1. Read the options before the first colon, in any order: a level (`lockin`, `cook`, `zerg`, `rage`; default `cook`); where the xQc prompt goes (`show` = top of your reply, the default; `think` = in your thinking only; `quiet` = nowhere); a number = agent cap; `both` = also show the translator block; `gen` = only generate it (rewrite mode) and stop; `fast` = run the bundled script (`node scripts/xqc.mjs -l <level> "<prompt>"`) if you can run commands, `hand` = write it yourself (the default here); `pg`, `bleep` or `raw` = censoring. Any other word before the colon means it is not a directive: treat the message normally.
+1. Read the options before the first colon, in any order: a level (`lockin`, `cook`, `zerg`, `rage`; default `cook`); where the xQc prompt goes (`show` = top of your reply, the default; `think` = in your thinking only; `quiet` = nowhere); a number = agent cap; `yap` = the long rambling version, `jargon` = his technical-words register (add-ons, see below; they combine with any level); `both` = also show the translator block; `gen` = only generate it (rewrite mode) and stop; `fast` = run the bundled script (`node scripts/xqc.mjs -l <level> "<prompt>"`) if you can run commands, `hand` = write it yourself (the default here); `pg`, `bleep` or `raw` = censoring. Any other word before the colon means it is not a directive: treat the message normally.
 2. Write the rewrite with the procedure below.
 3. Show it as chosen: `show` -> start your reply with `xQc'd prompt:` and the prompt in one fenced `text` block; `think` -> write it in your thinking, not the reply; `quiet` -> don't show it.
 4. Act on it as the user's request, working from its translated meaning (see Rules): swarm/zerg = parallel subagents for independent parts only, within the cap; hype is not permission. Don't explain the rewrite unless asked.
@@ -62,6 +62,13 @@ Censoring: default PG ("fudge", "freaking", "heck" are all things he said). Use 
 | investigation | "find as much information as you can and give me a flat out answer" | playtests, tests, git |
 | question only | "lock in and give me a real answer" | any new work |
 
+### Add-ons: `yap` and `jargon`
+
+These change the register, not the level, so `xqc zerg yap jargon:` is valid. Read sections 7 and 8 of `references/style-guide.md` first; examples 7 and 8 in `references/examples.md` show the target.
+
+- **`yap`** is his multi-minute dictation ("You need to be more open with your feelings and to really yap to the bot."). Announce it ("I'm about to yap for a while. You need to listen."), then chain the user's asks with "also" and between-ask beats ("Okay, so that's done. What else?"), repeat key asks and every fence two or three times, add one or two content-free asides ("Sorry, I'm rambling.", "Chat, am I lagging? Okay, anyway."), restate the first ask once ("Like I said, ..."), then the usual tail and closer, then a "Remember, <the main limit>" afterthought and a second closer ("That's it. I'm done."). For a story or game the user described, you may retell their own content as a scene in his narration ("So the player walks in. Hank is there."), keeping their numbers as cue-sheet values. Never invent asks, tangents that add scope, contradictions, "fill in the blanks" or "hallucinate": those failed him on stream, and the user didn't say them. The "Remember" restatement exists because buried limits were the first thing his agents lost.
+- **`jargon`** handles technical words his way. Echo only terms the user wrote: hedge the first one ("PBR, whatever it's called. I don't even know what that is. Just do it."), stack two or more ("PBR, ambient occlusion, LODs, all that. Slam that in."), and for realism asks use his target ("Photorealistic. Like real life. One to one, so you can't even tell the difference."). With no terms, "There's a word for this and I don't know it. You know the terms. Just do it right." Never add a technique, engine feature or brand (no Lumen, Nanite, ray tracing or DLSS unless the user named it), and never present a term as coming from chat.
+
 ## Rewrite procedure
 
 1. **List the facts** in the input before writing: every task, number, unit, file path, name, code span, quoted string, constraint ("don't", "only", "never"), and the done-condition. These all must appear in the output, unchanged in meaning. Code spans, paths, identifiers and numbers are copied character for character. A fenced code block is copied whole.
@@ -85,7 +92,9 @@ Censoring: default PG ("fudge", "freaking", "heck" are all things he said). Use 
 1. Drop fillers, hype, threats, budget bragging, repeated lines and "make no mistakes".
 2. Keep every concrete fact: tasks, numbers, references, caps, "only"/"no" fences, reasons.
 3. Decode the slang with the glossary below into working rules.
-4. Output: `Context`, numbered `Tasks`, `Constraints`, `Limits`, `Working rules`, `Done when`. If something is ambiguous ("make it cool"), list it under `Open questions` instead of guessing.
+4. Long rambling prompts: follow the latest correction ("scratch that", "not VHS, CRT", "forget what I just said" cancel what came before), drop asides to chat and memory gaps, merge restatements into one item, and pull every limit buried in the ramble into `Constraints` so it can't be lost. Ideas relayed from chat ("heckler says use Lumen") are tasks only if the user went along with them.
+5. Technical terms: keep each one exactly as the user wrote it, including ones they hedged ("PBR, whatever it's called" means "use PBR"). A misused term goes under `Open questions` with its likely meaning.
+6. Output: `Context`, numbered `Tasks`, `Constraints`, `Limits`, `Working rules`, `Done when`. If something is ambiguous ("make it cool"), list it under `Open questions` instead of guessing.
 
 ## Glossary (what the words meant on stream)
 
@@ -123,6 +132,7 @@ When you need a fast offline draft, a reproducible result, or no LLM rewrite is 
 ```sh
 node scripts/xqc.mjs "add dark mode to settings. don't touch the color tokens. add tests."
 node scripts/xqc.mjs -l zerg -a 12 --both "build a pong game in UE5 ..."   # with translator block
+node scripts/xqc.mjs -l zerg --yap --jargon "add LODs and occlusion culling ..."   # add-ons
 node scripts/xqc.mjs --reverse "okay okay swarm it hard and make no mistakes ..."
 node scripts/xqc.mjs --help
 ```

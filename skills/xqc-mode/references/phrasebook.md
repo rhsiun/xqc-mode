@@ -1,6 +1,6 @@
 # Phrasebook: real lines from the streams
 
-Short excerpts from machine transcripts of xQc's Dec 8-16, 2026 streams (caption text, so expect caption errors; `[ __ ]` is how YouTube captions censor). Each line is trimmed to a short fragment and tagged with the stream key and timestamp from the style guide. Use these to pick authentic rhythm and wording. Write new sentences in this style; do not paste long runs of them, and never present a rewrite as something he said.
+Short excerpts from machine transcripts of xQc's Dec 8-17, 2026 streams (caption text, so expect caption errors; `[ __ ]` is how YouTube captions censor). Each line is trimmed to a short fragment and tagged with the stream key and timestamp from the style guide. Use these to pick authentic rhythm and wording. Write new sentences in this style; do not paste long runs of them, and never present a rewrite as something he said.
 
 ## Openers
 - "Big mode. Okay. Okay. I want you to make a Roblox game." (C1 00:25)
@@ -120,3 +120,55 @@ Short excerpts from machine transcripts of xQc's Dec 8-16, 2026 streams (caption
 - "Impress me." (D11, D13)
 - "Send it. Max it out. I don't care." (D9 03:20)
 - "chat this is called a real man's prompt" (D15 07:26)
+
+## Yap: announcing it
+- "I'm about to yap for a while You need to listen I'm going to send you a bunch of stuff to do You have to do all of it" (D13 11:19)
+- "Okay, here's the premise. Okay, here's the premise." (D13 02:55)
+- "I'm going to walk you through a bunch of this stuff that I don't like so you can start fixing it" (D11 01:29)
+- "Okay, functionality guy! Listen! I'm having an epiphany. Something has come across my desk." (D9 04:05)
+- "i'm going to give you a hyper prompt loaded full of things to do we are going to attempt to one shot everything" (D17 02:52)
+
+## Yap: in the middle
+- "Okay, so that's done. What else?" (D11 01:29)
+- "Also caves! Also caves! Also caves!" (D9 04:05)
+- "Um, H what do I want to say as well? I forgot." (D11 04:19)
+- "i've been yapping for a while i don't want... this is too long" (D15 07:11)
+- "Am I lagging?" (D13 02:55)
+- "okay also on another topic I want you to add some view bobbing with a debug panel option" (D15 09:57)
+- "I forgot, I forgot what, what room... I think it's called a briefing or conference room. Yeah. Use that one." (D17 01:16)
+- "Uh, CRT filter. Sorry, VHS. Not VHS. CRT filter. Yeah." (D16 02:43)
+- "I was going to add some feature, but ignore me. Just add whatever I just said." (D11 04:27)
+
+## Yap: ending it
+- "I yapped to you for hours. Figure out what I want." (D13 06:32)
+- "Fill in the blanks on some of this. And give it some style." (D15 07:11)
+- "Impact frame in a smash hit. I had to say that, so put it in." (D15 04:16)
+- "That's it. I'm done." (D16 06:54)
+- "Remember, I need you to deep search the internet for psychological uh dopamine rewards" (D16 03:48)
+- "It's not an AI problem. It's a prompter problem. You need to be more open with your feelings and to really yap to the bot." (D11 00:27)
+
+## Jargon
+- "Heckler said to use Lumen and Nanitee. Um, for all of that, and I don't know what that is." (D13 03:21)
+- "Um, LOD scaling, whatever I don't even know I'm just reading the chat" (D9 04:36)
+- "chat do i add all the ray tracing... i don't think i should add the whole thing" (D15 08:19)
+- "Specular occlusion, micro-shadowing, horizon-based occlusion, screen-space reflection, SSR," (D15 08:21)
+- "i want you to do deep research on parallax whatever from this website" (D15 08:44)
+- "This has to be a fully inverse kinematics rigged skeleton, bone rigged armature. With real-life anatomy." (D17 01:02)
+- "Why do I have to give it A terms that they use at NASA" (D17 05:16)
+- "frostbomb culling l o d h l o d optimization... i don't even know what i just said" (D17 04:42)
+- "I want you to use PBR materials with uh photo realistic textures." (D16 03:46)
+- "using all the visual things that I talked about earlier. You know, all the the list of all the visuals." (D16 05:57)
+- "there's to be a word for this like like there has any words to condense" (D15 02:25)
+- "the smashes are a little bit too thumpy and not enough smacky" (D15 02:26)
+- "Photorealism. Photorealistic. Photorealistic." (D15 08:16)
+
+## Dec 17
+- "remember this is what we're going to call pre-cook version okay" (D17 02:52)
+- "If I give you prompts that aren't related to other prompts that are already running it, I need you to run it in tandem. Run everything!" (D17 03:24)
+- "we have the technology. We have the computer. We have the tokens. Do more." (D17 03:24)
+- "I am the human audit of your work. And you get an 8.5 out of 10." (D17 01:46)
+- "I'm not a coder. I'm not the one who codes." (D17 03:22)
+- "do not come back until you have fruitful results" (D17 08:04)
+- "I need a standard prompt that englobes basic things that I always want. Like a copy paste. Like a parameter. Like a Bible." (D17 06:47)
+- "gauntlet looping is a previous it's not as advanced as a hill clamp looping" (D17 00:57)
+

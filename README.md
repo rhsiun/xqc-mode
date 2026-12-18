@@ -65,6 +65,8 @@ Options go between `xqc` and the colon, in any order:
 | `gen` | Only generate it. With the hook it appears instantly and nothing is sent to the model |
 | `hand` / `fast` | `fast` (default): the offline engine writes it in a few ms. `hand`: the model writes it from the skill (slower, better) |
 | a number | Agent cap for "swarm it" / "zerg it" (default 4, zerg and rage 20) |
+| `yap` | Add-on, any level: the long rambling version, like his multi-minute dictations. Repeats your asks and limits and ends with "Remember, ..."; never adds new asks |
+| `jargon` | Add-on, any level: wraps the technical terms you wrote his way ("PBR, whatever it's called. Just do it."); never adds techniques you didn't name |
 | `both` | Also show the translator block (what the agent should actually do) |
 | `pg` `bleep` `raw` | Censoring |
 
@@ -193,10 +195,11 @@ npm install -g xqc-mode     # or: node skills/xqc-mode/scripts/xqc.mjs ...
 xqc "add dark mode to settings. don't touch the color tokens. add tests."
 xqc -l zerg -a 12 --both "build a 3D pong game in UE5. ball speeds up 10% per hit."
 xqc -l rage --censor bleep "refactor api/auth.js to async/await"
+xqc -l zerg --yap --jargon "add LODs and occlusion culling to the city map. keep 60 FPS."
 echo "okay okay swarm it hard, 20 agents max, fix the login bug and make no mistakes" | xqc --reverse
 ```
 
-The CLI is deterministic (same input and seed give the same output). It inserts your text byte for byte: only the lead-in of a sentence changes, fenced code blocks pass through whole, and the test suite checks that every path, number, code span, quoted string and URL survives at every level. It also gates add-ons by task type (no tests or git for a writing task, no playtest for an investigation). It is rougher than the skill, where the model writes the rewrite by hand from the style guide.
+The CLI is deterministic (same input and seed give the same output). It inserts your text byte for byte: only the lead-in of a sentence changes, fenced code blocks pass through whole, and the test suite checks that every path, number, code span, quoted string and URL survives at every level. It also gates extras by task type (no tests or git for a writing task, no playtest for an investigation). It is rougher than the skill, where the model writes the rewrite by hand from the style guide.
 
 ## Rules it follows
 

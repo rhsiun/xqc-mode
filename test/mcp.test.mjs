@@ -108,3 +108,20 @@ test("`xqc mcp` (the npm entry point: npx -y xqc-mode mcp) starts the same serve
   assert.equal(r[0].result.serverInfo.name, "xqc-mode");
   assert.deepEqual(r[1].result.tools.map((t) => t.name).sort(), ["xqc_rewrite", "xqc_style_guide", "xqc_translate"]);
 });
+
+test("xqc_rewrite takes the yap and jargon add-ons and rejects non-booleans", async () => {
+  const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } };
+  const p = "Add LODs and occlusion culling to the city map. Don't change the art style.";
+  const r = await session([init,
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: p, yap: true, jargon: true, seed: "a" } } },
+    { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "xqc_rewrite", arguments: { prompt: p, yap: "yes" } } },
+    { jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "xqc_gen", arguments: { request: "zerg yap jargon: " + p } } }]);
+  const by = Object.fromEntries(r.map((m) => [m.id, m]));
+  const props = by[2].result.tools.find((t) => t.name === "xqc_rewrite").inputSchema.properties;
+  assert.equal(props.yap.type, "boolean"); assert.equal(props.jargon.type, "boolean");
+  const text = by[3].result.content[0].text;
+  assert.match(text, /remember, don't change the art style\./i); assert.match(text, /LODs, occlusion culling|occlusion culling, LODs/i);
+  assert.equal(by[4].result.isError, true); assert.match(by[4].result.content[0].text, /yap must be a boolean/);
+  assert.match(JSON.stringify(by[5].result), /remember, don't change the art style/i);
+});

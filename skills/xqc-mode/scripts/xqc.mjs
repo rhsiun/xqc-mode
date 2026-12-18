@@ -251,6 +251,43 @@ const BANK = {
   },
 };
 
+// "yap": the long dictated prompts (Dec 9-17). Every line here is content-free or restates the user's own words, so a yap
+// rewrite never adds a requirement. Sources: references/style-guide.md section 7.
+const YAP = {
+  opener: ["I'm about to yap for a while. You need to listen. I'm going to send you a bunch of stuff to do. You have to do all of it.",
+           "Here's what we're gonna do. I'm going to walk you through a bunch of this stuff, so listen.",
+           "Now I need you to lock in and to really listen to what I say. I'm about to yap."],
+  premise: ["Okay, here's the premise. Okay, here's the premise."], // game and writing tasks
+  between: ["Okay, so that's done. What else?", "Okay. What else? Oh yeah.", "Hold on. Hold on.", "What else do I want to say? Oh yeah.", "Okay. Okay."],
+  aside: ["Chat, am I lagging? Okay, anyway.", "Sorry, I'm rambling.", "I've been yapping for a while. Whatever, you need to hear all of it.",
+          "Hold on, I forgot what I was going to say. Okay. Yeah."],
+  remember: ["Remember,", "And remember,", "Oh, and remember,"],
+  tail: ["I yapped to you for a while. You heard all of it. Do all of that, nothing else.", "That's it. I'm done."],
+};
+// "jargon": how he used technical words. Graphics terms mostly came from chat, a pasted list or his "visual book", used as
+// vibes with a "whatever" hedge; he asked what they meant and repeated them. Only the user's own terms are ever echoed.
+const TECH_TERMS = ("PBR|physically based rendering|albedo|roughness|metallic|specular|normal maps?|bump maps?|height maps?|displacement|tessellation|" +
+  "subsurface scattering|ambient occlusion|SSAO|global illumination|GI|Lumen|Nanite|ray[- ]trac(?:ing|ed)|path[- ]trac(?:ing|ed)|DLSS|DLAA|FSR|" +
+  "screen[- ]space reflections?|SSR|reflection probes?|volumetric (?:fog|lighting|clouds)|god rays|bloom|chromatic aberration|film grain|vignette|" +
+  "depth of field|motion blur|post[- ]processing|tone ?mapping|color grading|LUTs?|HDR|anti[- ]aliasing|TAA|z[- ]fighting|shaders?|" +
+  "LODs?|HLOD|occlusion culling|frustum culling|draw calls?|instancing|polycount|low[- ]poly|high[- ]poly|topology|retopolog(?:y|ize)|UV unwrap(?:ping)?|" +
+  "UVs|texel density|baking|normal baking|rig(?:ged|ging)?|armature|inverse kinematics|IK|skinning|blend ?shapes|motion matching|mocap|" +
+  "ragdoll|physics|colliders?|hitbox(?:es)?|raycasts?|navmesh|pathfinding|procedural generation|perlin noise|voxels?|" +
+  "Blueprints?|Niagara|MetaHuman|Sequencer|Quixel|Megascans|geometry nodes|spatial audio|3D audio|reverb|occlusion|sub[- ]bass|" +
+  "netcode|replication|server[- ]authoritative|lag compensation|tick ?rate|latency|frame ?rate|FPS|memory leaks?|garbage collection|" +
+  "race conditions?|deadlocks?|caching|indexes|indices|query plan|N\\+1|websockets?|OAuth|JWT|CORS|CI|CD|Docker|Kubernetes|migrations?").split("|");
+const TECH_RE = new RegExp(`(?<![\\w-])(?:${TECH_TERMS.join("|")})(?![\\w-])`, "g");
+const REAL_RE = /\b(?:realistic|realism|photo-?real\w*|real life|real-life|lifelike|AAA|next[- ]gen)\b/i;
+const JARGON = {
+  hedge: (t) => [`${upperFirst(t)}, whatever it's called. I don't even know what that is. Just do it.`, `${upperFirst(t)}. ${t}. You know what I mean, the real one.`,
+                 `I don't know what ${t} is, but use it. Do that.`, `${upperFirst(t)}, whatever. You know the terms, I don't.`],
+  stack: (ts) => [`${ts}, all that. Slam that in.`, `${ts}. All of that. I don't even know what I just said, but do all of it.`],
+  real: ["Photorealistic. Photorealistic. Like real life. One to one, so you can't even tell the difference.",
+         "Hyper realistic. Like real life. I want it to look like I'm right there."],
+  noTerms: ["I'm not a coder. There's a word for this and I don't know it. You know the terms. Just do it right.",
+            "There's got to be a word for this. You know the words, I don't. Use the right one."],
+};
+
 const RATES = { // filler, tag, stammer per sentence; fenceRepeat
   lockin: { filler: 0.03, tag: 0.05, stammer: 0, fence: 2 },
   cook: { filler: 0.16, tag: 0.28, stammer: 0.12, fence: 2 },
@@ -276,7 +313,8 @@ export function rewrite(prompt, opts = {}) {
   const N = agentsText(nAgents);
   const R = rng(opts.seed !== undefined ? hash(String(opts.seed)) : hash(text + level));
   const C = CURSE[censor];
-  const P = RATES[level];
+  const yap = !!opts.yap, jargon = !!opts.jargon;
+  const P = yap ? { ...RATES[level], filler: Math.max(RATES[level].filler, 0.25), tag: Math.max(RATES[level].tag, 0.45), stammer: Math.max(RATES[level].stammer, 0.12), fence: 3 } : RATES[level];
   const type = taskType(text);
   const hasRef = /\b(reference|photos?|screenshots?|mock-?up|figma|design|looks? like|match)\b/i.test(text);
   const wantsPolish = /\b(polish|beautiful|stunning|detailed|photoreal|production[- ]ready)\b/i.test(text);
@@ -285,14 +323,17 @@ export function rewrite(prompt, opts = {}) {
   const say = (t) => segs.push(t);
   const fences = [];
   const deptTags = [];
-  let taskIdx = 0, lastLen = 0, lastDept = null, fenceCount = 0, questions = 0;
+  let taskIdx = 0, lastLen = 0, lastDept = null, fenceCount = 0, questions = 0, sentIdx = 0, asides = 0, lastAside = -1, firstTask = null, hedged = false;
+  const terms = []; // the user's own technical terms, in order, as they wrote them
+  if (jargon) for (const m of text.replace(/```[\s\S]*?```/g, " ").matchAll(TECH_RE)) if (!terms.some((t) => t.toLowerCase() === m[0].toLowerCase())) terms.push(m[0]);
   const pre = () => (R.chance(P.filler) ? R.pick(BANK.filler) + " " : "");
   const tag = () => (R.chance(P.tag) ? R.pick(BANK.tag) : "");
   const join = (lead, body) => (lead ? `${lead} ${lowerFirst(body)}` : body);
   // template leads are ours, so their first word can always be lowercased after a filler
   const withFiller = (lead) => { if (!lead) return lead; const f = pre(); return f ? f + (/^I\b/.test(lead) ? lead : lead.charAt(0).toLowerCase() + lead.slice(1)) : lead; };
 
-  say(R.pick(BANK.opener[level]));
+  { const o = R.pick(BANK.opener[level]); say(o);
+    if (yap) say(/premise|yap/i.test(o) ? "" : (type === "game" || type === "writing") && R.chance(0.5) ? R.pick(YAP.premise) : R.pick(YAP.opener)); }
 
   const allBlocks = blocks(text);
   allBlocks.forEach((b, bi) => {
@@ -306,6 +347,9 @@ export function rewrite(prompt, opts = {}) {
       const words = body.split(/\s+/).length;
       switch (it.kind) {
         case "task": case "want": {
+          if (yap && taskIdx > 0 && lastAside !== segs.length && R.chance(0.45)) say(R.pick(YAP.between));
+          if (taskIdx === 0) firstTask = body;
+          if (yap && taskIdx === 2 && firstTask && R.chance(0.6)) say(`Like I said, I want you to ${lowerFirst(closeSentence(firstTask))}`);
           let lead;
           if (it.kind === "want") lead = taskIdx === 0 ? R.pick(BANK.wantFirst) : R.pick(BANK.wantNext);
           else if (taskIdx === 0) lead = R.pick(BANK.first);
@@ -340,11 +384,20 @@ export function rewrite(prompt, opts = {}) {
           { const line = join(withFiller(lead), close(body)); say(line + (/:$/.test(line) ? "" : tag())); }
         }
       }
+      if (jargon && !hedged) { const t = terms.find((x) => sent.includes(x)); if (t) { say(R.pick(JARGON.hedge(t))); hedged = true; } }
+      sentIdx++;
+      if (yap && asides < 1 + (sentIdx > 6 ? 1 : 0) && sentIdx >= 2 && R.chance(0.5)) { say(R.pick(YAP.aside)); asides++; lastAside = segs.length; }
       lastLen = words;
     });
   });
 
   const doWork = taskIdx > 0;
+  if (yap && !asides) say(R.pick(YAP.aside)); // every yap rambles at least once
+  if (jargon) {
+    if (terms.length >= 2) say(R.pick(JARGON.stack(upperFirst(terms.slice(0, 5).join(", ")))));
+    if (REAL_RE.test(text)) say(R.pick(JARGON.real));
+    else if (!terms.length && doWork) say(R.pick(JARGON.noTerms));
+  }
   // A tiny ask ("test", "fix a.js") at the default level gets no swarm or git scaffolding unless a cap was asked for;
   // zerg and rage keep it, since picking them asks for the chaos.
   const lean = level === "cook" && opts.agents === undefined && text.split(/\s+/).length <= 3;
@@ -367,8 +420,14 @@ export function rewrite(prompt, opts = {}) {
 
   if (doWork || questions) say(R.pick(BANK.verify[doWork ? type : "investigation"]));
   say(R.pick(BANK.closer[level]));
+  if (yap && (fences.length || firstTask)) {
+    const low = (x) => lowerFirst(x).replace(/^(?:Don't|Do not|Never|No|Only|Avoid|Keep|Leave|Just)\b/, (w) => w.toLowerCase());
+    const again = fences.length ? low(closeSentence(fences[0])) : `I want you to ${low(closeSentence(firstTask))}`;
+    say(`${R.pick(YAP.remember)} ${again}`);
+    say(level === "lockin" || !doWork ? "That's it. I'm done." : R.pick([...YAP.tail, "And swarm it."]));
+  }
 
-  let result = segs.join(" ").replace(/ ?\u0001/g, "\n").replace(/\u0002 ?/g, "\n").trim();
+  let result = segs.filter(Boolean).join(" ").replace(/ ?\u0001/g, "\n").replace(/\u0002 ?/g, "\n").trim();
   if (opts.both) result += "\n\n" + translatorBlock(text, { agents: nAgents, type });
   return result;
 }
@@ -413,6 +472,7 @@ const SLANG = [
   [/\bmake no mistakes\b|\bdon'?t make any mistakes\b/i, "Verify the result (run tests/checks) before reporting done."],
   [/\bthe git thing\b|\bkeep git+ing\b/i, "Commit a checkpoint before risky changes so they can be reverted."],
   [/\b(?:gauntlet|hill ?climb) loop\b|\bself[- ]?audit\b/i, "Iterate against the reference; a fresh reviewer compares, stop when it finds no meaningful difference."],
+  [/\b(?:photo-?real\w*|hyper ?real\w*|like real life|one to one|can'?t (?:even )?tell the difference|like i'?m right there)\b/i, "Visual target: as close to real life or the reference as possible; keep iterating while differences are easy to spot."],
   [/\bhallucinate\b|\bgo wild\b|\bimpress me\b/i, "Creative license: propose and prototype new ideas, clearly labeled as unrequested."],
   [/\bthe bones\b|\bkeep it small\b/i, "Build the functional core first; polish later."],
   [/\bshowroom\b|\bshow proof\b|\bscreenshots?\b|\bcheckpoint\b/i, "Report progress with visible proof (screenshots, output) at checkpoints."],
@@ -427,10 +487,19 @@ const HYPE = [
   /\bmelt (?:some )?cpus\b/i, /\b(?:you'?re|about to get|getting|everybody'?s|will be) fired\b/i, /\blast warning\b/i,
   /^(?:just )?(?:mega |super |ultra |hyper)?(?:swarm|zerg|cook|lock in|send it|go|bang|bam|impress me|full send)\b/i,
   /\bswarm (?:it|this|that|all|the|him|everything)\b/i, /\bzerg (?:it|this|that|all|every)\b/i, /\bmake no mistakes\b/i, /\bdon'?t make any mistakes\b/i,
-  /\bsub-?agents out the wazoo\b/i, /\beverybody'?s in line\b/i, /\bwhich is never\b/i, /\bi'?m about to yap\b/i, /\byou (?:need|have) to (?:listen|do all of it)\b/i,
+  /\bsub-?agents out the wazoo\b/i, /\beverybody'?s in line\b/i,
+  /\bhere(?:'s| is) the premise\b/i, /\bhere(?:'s| is) what (?:we'?re|we are) (?:gonna|going to) do\b/i, /^h[ae]c?kler alert[.!]*$/i,
+  /^whatever[.!]*$/i, /^i don'?t[.!]*$/i, /^oh yeah[.!]*$/i, /^all (?:of )?that[.!]*$/i, /^(?:hyper ?realistic|photo-?realistic|like real life|real life)[.!]*$/i,
+  /\blike i'?m right there\b/i, /\bone to one\b.*\btell the difference\b/i, /\bif it'?s bad we can revert\b/i, /\bzerging is swarming times (?:ten|10)\b/i, /\bwalk you through\b/i, /\bsend you a bunch of stuff\b/i, /\bthat'?s done\b/i,
+  /^what else\b/i, /^(?:hold on|hold it)[.!]*$/i, /\bam i lagging\b/i, /\bi'?m rambling\b/i, /\b(?:i'?ve been )?yapp(?:ing|ed)\b/i, /\bforgot what i was\b/i,
+  /\bfigure out what i want\b/i, /^you heard all of it[.!]*$/i, /^do all of that(?:,? nothing else)?[.!]*$/i, /^nothing else[.!]*$/i, /^(?:that'?s it[.!]* )?i'?m done[.!]*$/i, /^that'?s it[.!]*$/i, /^(?:okay|yeah|anyway)[.!]*$/i, /\bwhatever it'?s called\b/i, /\bi don'?t (?:even )?know what (?:i just said|that is)\b/i,
+  /\byou know the (?:terms|words)\b/i, /\bi'?m not a coder\b/i, /\bthere'?s (?:got to be )?a word for this\b/i, /\bslam that in\b/i, /\bthe real one\b/i, /\buse the right one\b/i,
+  /^(?:just )?do (?:it|that)(?: right)?[.!]*$/i, /^but just do (?:that|it)[.!]*$/i, /\bme and you here\b/i, /\byou need to hear all of it\b/i,
+  /^(?:really |hardcore |absolutely )*lock in(?: on this)?[.!]*$/i, /^z it[.!]*$/i, /^to me[.!]*$/i, /^one to one[.!]*$/i, /^(?:so )?you can'?t even tell the difference[.!]*$/i, /^(?:so )?be careful[.!]*$/i, /^i don'?t (?:even )?know what .{1,40} is(?:, but use it)?[.!]*$/i, /^but (?:use it|do all of it)[.!]*$/i,
+  /^(?:and )?when you'?re done[.!]*$/i, /\bwhich is never\b/i, /\bi'?m about to yap\b/i, /\byou (?:need|have) to (?:listen|do all of it)\b/i,
   /\b(?:board of directors|we'?re a studio|you are the orchestrator|you'?re the main base|multiple departments)\b/i,
   /\bit'?s time (?:for us )?to cook\b/i, /\bbig mode\b/i, /\bsimple concept\b/i, /\breally listen to what i say\b/i, /\blisten to me\b/i,
-  /\bwe'?re not doing that\b|\bnot doing that\b|\bonly that\b|^that'?s it$|^just that$/i, /\bdon'?t overcook\b|\bovercook\b|\bkeep it small initially\b|\bit'?s the bones\b|\bmake it kind of simple\b/i,
+  /\bwe'?re not doing that\b|\bnot doing that\b|\bonly that\b|^that'?s it[.!]*$|^just that[.!]*$/i, /^work on this[.!]*$/i, /^you know what i mean\??$/i, /\bdon'?t overcook\b|\bovercook\b|\bkeep it small initially\b|\bit'?s the bones\b|\bmake it kind of simple\b/i,
   /\bthe git thing\b|\bget this first\b|\bwe might have to go back\b|\bso if it'?s bad\b/i,
   /\bthat one'?s for the \w+ guys\b/i, /\bgive me (?:a checkpoint|little updates)\b|\bwhere my tokens are going\b/i,
   /\b(?:hill climb|gauntlet) loop\b|\bself[- ]?audit\b/i, /\bif you think you can handle\b|\bslam it\b|\bnot more than (?:that|\d+)\b/i,
@@ -438,8 +507,10 @@ const HYPE = [
   /\bget cooking\b|\bnext checkpoint\b|\bget everybody back to work\b|\bcheck back in later\b|\bi know for a fact\b|\bsome work around\b|\bit has to just work\b|\bget it done\b|\bi'?ll give you feedback\b|\bsend researchers in\b/i,
   /\bhave an agent do each part\b|\bas many agents as you can\b|\bput as many agents\b|\bthe parts that don'?t step on each other\b|\bsplit the stuff\b/i,
 ];
-const LEAD_STRIP = /^(?:(?:um+|uh+|erm|okay|ok|alright|yeah|yo|so|and|also|now then|then|now|oh,? and|by the way|next thing|wait|hold up|like|buddy|bro|brother|chat|listen|anyway)[,.!]?\s+)+/i;
-const ASK_STRIP = /^(?:(?:i i|and and|so,?|now,?|okay,?|also,?|and then|oh,? and|next thing,?|hold up\.? i think also,?)\s*)*(?:i want you to|i need you to|i want|what i want is|and then what i want is)\s+(?:uh,?\s+)?/i;
+const LEAD_STRIP = /^(?:(?:um+|uh+|erm|okay|ok|alright|yeah|yo|so|and|also|now then|then|now|oh,? and|oh|by the way|next thing|wait|hold up|hold on|like i said|remember|like|buddy|bro|brother|h[ae]c?kler alert|(?:a |the )?h[ae]c?kler (?:in (?:my )?chat )?(?:says?|said)(?: to)?|chat (?:says?|said)(?: to)?|chat|listen|anyway)[,.!:]?\s+)+/i;
+// "scratch that" and friends: he changes his mind out loud, and the agent should follow the latest version (Dec 9-17).
+const RETRACT = /\b(?:scratch that|forget (?:what i just said|what i said(?: earlier)?|about (?:that|it)|that)|nope|actually,? no|no,? no,? no(?:,? no)*|remove what i said(?: at the end)?)\b[.,!]*/i;
+const ASK_STRIP = /^(?:(?:i i|and and|so,?|now,?|okay,?|also,?|and then|oh,? and|next thing,?|hold up\.? i think also,?)\s*)*(?:i want you to|i need you to|i want|what i want is|and then what i want is)(?:,?\s+(?:uh|um),?)?\s+/i;
 const TAGS = /(?:,\s*|\s+)(?:right\?|you know what i mean\??|if you know what i mean\.?|you understand\??|understood\??|okay\?)/gi;
 const CAP_RE = /\b(?:(?:up to|max(?:imum)?|not more than|cap(?:ped)? at|all the way to|at most)\s+(\d+)\s+(?:sub-?)?agents?|(\d+)\s+(?:sub-?)?agents?\s+(?:max|tops|at most|cap))\b/gi;
 
@@ -451,27 +522,39 @@ export function unxqc(input) {
   const caps = [...new Set([...raw.matchAll(CAP_RE)].map((m) => `max ${m[1] || m[2]} agents`))];
   const seen = new Set();
   const tasks = [], fences = [], ctx = [], qs = [], code = [];
+  let last = null, lastKey = null; // the list the previous item went into, so "scratch that" can take it back
   for (const b of blocks(raw)) {
     if (b.kind === "code") { code.push(b.text); continue; }
     for (let s of b.kind === "bullet" ? [b.text] : sentencesOf(b.text)) {
       // lowercase shouted runs of 3+ words
       s = s.replace(/\b(?:[A-Z][A-Z']+\b[\s,]*){3,}/g, (m) => m.toLowerCase());
       s = s.replace(TAGS, "").replace(CAP_RE, "").trim();
-      const clauses = s.split(/,\s+|;\s+|\s+and\s+(?=(?:make no|don'?t make|swarm|zerg|lock in|cook|send it|go\b|impress|i'?ll see you))/i).map((c) => c.replace(LEAD_STRIP, "").trim()).filter((c) => c && !HYPE.some((re) => re.test(c)));
+      const marks = [...s.matchAll(new RegExp(RETRACT.source, "gi"))];
+      if (marks.length) {
+        const m = marks[marks.length - 1], before = s.slice(0, marks[0].index), after = s.slice(m.index + m[0].length).trim();
+        // "Nope, scratch that, X" at the start takes back the previous item; "rats nope scratch that cockroaches" keeps "cockroaches"
+        if (!/[\p{L}\p{N}]{2}/u.test(before.replace(LEAD_STRIP, "")) && last && last.length) { last.pop(); seen.delete(lastKey); last = null; }
+        if (!/[\p{L}\p{N}]{2}/u.test(after.replace(LEAD_STRIP, ""))) continue;
+        s = after.replace(/^[,.;:\s]+/, "");
+      }
+      s = s.replace(/^(\w+),? \1\b/i, "$1").replace(LEAD_STRIP, "").replace(ASK_STRIP, "");
+      const clauses = s.split(/,\s+|;\s+|\s+and\s+(?=(?:make no|don'?t make|swarm|zerg|lock in|cook|send it|go\b|impress|i'?ll see you))/i).filter((c) => !HYPE.some((re) => re.test(c.trim()))).map((c) => c.replace(LEAD_STRIP, "").trim()).filter((c) => c && !HYPE.some((re) => re.test(c)));
+      if (clauses.length > 1 && clauses.every((c) => new RegExp(`^(?:${TECH_TERMS.join("|")})[.!]*$`, "i").test(c))) continue;
       s = clauses.join(", ").replace(/^(?:a|an)\s*$/i, "").replace(/[\s,]+([.!?])$/, "$1").trim();
-      s = s.replace(LEAD_STRIP, "").replace(ASK_STRIP, "").replace(/^(?:lock in and give me a real answer|okay, real question|tell me straight|for more context|and the reason is|so here'?s the problem|i have a big problem|listen, here'?s what'?s going on)[:,.]?\s*/i, "");
+      s = s.replace(LEAD_STRIP, "").replace(ASK_STRIP, "").replace(/^(?:lock in and give me a real answer|(?:okay, )?real question|tell me straight|for more context|(?:and )?the reason is|(?:so )?here'?s the problem|i have a big problem|(?:listen, )?here'?s what'?s going on)[:,.]?\s*/i, "");
       if (!/[\p{L}\p{N}]/u.test(s)) continue;
       const words = s.split(/\s+/);
       if (words.length < 2 && !VERBS.has(words[0].toLowerCase().replace(/\W/g, ""))) continue;
       const key = s.toLowerCase().replace(/[^a-z0-9 ]/g, "");
       if (seen.has(key)) continue;
       seen.add(key);
+      lastKey = key;
       const c = classify(s);
       const body = upperFirst(c.text);
-      if (c.kind === "fence" || c.kind === "only" || (c.kind === "context" && /\bonly\b|\bfor now\b/i.test(body))) fences.push(closeSentence(body));
-      else if (c.kind === "task" || c.kind === "want") tasks.push(closeSentence(body));
-      else if (c.kind === "question") qs.push(body);
-      else ctx.push(closeSentence(body));
+      if (c.kind === "fence" || c.kind === "only" || (c.kind === "context" && /\bonly\b|\bfor now\b/i.test(body))) (last = fences).push(closeSentence(body));
+      else if (c.kind === "task" || c.kind === "want") (last = tasks).push(closeSentence(body));
+      else if (c.kind === "question") (last = qs).push(body);
+      else (last = ctx).push(closeSentence(body));
     }
   }
   const lines = [];
@@ -496,6 +579,8 @@ Usage: xqc [options] [prompt...]      (reads stdin when no prompt is given)
   -a, --agents <n>    agent cap to state, 1-${MAX_AGENTS} (default 4; zerg and rage 20)
   -s, --seed <x>      change the phrasing (same input + seed = same output)
       --censor <c>    pg (default) | bleep ("[ __ ]", like the captions) | raw
+  -y, --yap           long rambling version (restates your asks and limits, never adds new ones)
+      --jargon        wrap your technical terms his way ("PBR, whatever. Just do it.")
   -b, --both          append the translator block (what the agent should actually do)
   -r, --reverse       translate xQc-speak back into a clean prompt
   -j, --json          print JSON {text, level, type, facts}
@@ -506,7 +591,7 @@ Usage: xqc [options] [prompt...]      (reads stdin when no prompt is given)
 export function parseArgs(argv) {
   const o = { level: "cook", censor: "pg", words: [] };
   const withValue = { "-l": "level", "--level": "level", "-a": "agents", "--agents": "agents", "-s": "seed", "--seed": "seed", "--censor": "censor" };
-  const flags = { "-b": "both", "--both": "both", "-r": "reverse", "--reverse": "reverse", "-j": "json", "--json": "json", "-h": "help", "--help": "help", "-v": "version", "--version": "version" };
+  const flags = { "-y": "yap", "--yap": "yap", "--jargon": "jargon", "-b": "both", "--both": "both", "-r": "reverse", "--reverse": "reverse", "-j": "json", "--json": "json", "-h": "help", "--help": "help", "-v": "version", "--version": "version" };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i], inline;
     if (a === "--") { o.words.push(...argv.slice(i + 1)); break; }

@@ -23,12 +23,14 @@ const WORDS = {
   run: "run", go: "run",
   fast: "engine:fast", hand: "engine:hand", llm: "engine:hand", model: "engine:hand",
   both: "both", mode: "noop",
+  yap: "yap", yapping: "yap", ramble: "yap", long: "yap",
+  jargon: "jargon", nerd: "jargon", tech: "jargon", technical: "jargon",
 };
 for (const l of LEVELS) WORDS[l] = "level:" + l;
 for (const c of CENSOR) WORDS[c] = "censor:" + c;
 
 /** The documented option words (aliases like "out" or "llm" also parse). Docs are tested against this list. */
-export const CANONICAL_OPTIONS = [...LEVELS, "show", "think", "quiet", "gen", "fast", "hand", "both", ...CENSOR];
+export const CANONICAL_OPTIONS = [...LEVELS, "show", "think", "quiet", "gen", "fast", "hand", "both", "yap", "jargon", ...CENSOR];
 
 function applyWords(words, o) {
   for (const raw of words) {
@@ -45,6 +47,8 @@ function applyWords(words, o) {
     if (k === "gen") o.gen = true;
     else if (k === "run") o.gen = false;
     else if (k === "both") o.both = true;
+    else if (k === "yap") o.yap = true;
+    else if (k === "jargon") o.jargon = true;
     else if (k !== "noop") o[k] = val;
   }
   return true;
@@ -64,7 +68,7 @@ export function defaultsFrom(env = {}) {
  */
 export function parseDirective(text, { requirePrefix = true, defaults = defaultsFrom() } = {}) {
   const s = String(text ?? "");
-  const o = { ...defaults, gen: false, both: false, censor: "pg", agents: undefined };
+  const o = { ...defaults, gen: false, both: false, yap: false, jargon: false, censor: "pg", agents: undefined };
   let body;
   if (requirePrefix) {
     const m = s.match(/^\s*xqc\b([^:\n]{0,80}):([\s\S]*)$/i);
@@ -121,7 +125,7 @@ export function buildTurn(d, { skillPath, seed } = {}) {
   const type = taskType(d.prompt);
   const skill = skillPath ? `the xqc-mode skill (${skillPath})` : "the xqc-mode skill";
   if (d.engine === "fast") {
-    const xq = rewrite(d.prompt, { level: d.level, agents: d.agents, censor: d.censor, seed });
+    const xq = rewrite(d.prompt, { level: d.level, agents: d.agents, censor: d.censor, yap: d.yap, jargon: d.jargon, seed });
     const tr = translatorBlock(d.prompt, { agents: n, type });
     if (d.gen) return { kind: "display", text: d.both ? `${xq}\n\n${tr}` : xq, level: d.level };
     const lines = [
@@ -133,7 +137,7 @@ export function buildTurn(d, { skillPath, seed } = {}) {
     lines.push(...workRules(n).map((l) => "- " + l));
     return { kind: "context", text: lines.join("\n") };
   }
-  const how = `Rewrite it by hand at level \`${d.level}\` with ${skill}: follow its rewrite procedure, keep every fact, and state a cap of ${n} agents if it says swarm or zerg. Read the skill and its references/examples.md first if you have not this session.${d.censor !== "pg" ? ` Censor: ${d.censor}.` : ""}`;
+  const how = `Rewrite it by hand at level \`${d.level}\` with ${skill}: follow its rewrite procedure, keep every fact, and state a cap of ${n} agents if it says swarm or zerg. Read the skill and its references/examples.md first if you have not this session.${d.censor !== "pg" ? ` Censor: ${d.censor}.` : ""}${d.yap ? " Add-on yap: make it a long rambling dictation (the skill's yap section); restate the user's asks and limits, never invent new ones." : ""}${d.jargon ? " Add-on jargon: wrap the user's own technical terms the way he did (the skill's jargon section); never add techniques they did not ask for." : ""}`;
   const req = ["", "<request>", d.prompt, "</request>", ""];
   if (d.gen) {
     return { kind: "context", text: [

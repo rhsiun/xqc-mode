@@ -32,6 +32,8 @@ const TOOLS = [
         agents: { type: "integer", minimum: 1, maximum: MAX_AGENTS, description: "Agent cap to state in the prompt (default 4; zerg 20)" },
         censor: { type: "string", enum: CENSOR, description: "pg (default: fudge/freaking), bleep ([ __ ] like the captions), raw" },
         both: { type: "boolean", description: "Append a plain 'translator' block saying what the agent should actually do" },
+        yap: { type: "boolean", description: "Long rambling version, like his multi-minute dictations: restates the user's asks and limits, never adds new ones" },
+        jargon: { type: "boolean", description: "Wrap the user's own technical terms the way he did (hedges, stacks); never adds techniques" },
         seed: { type: "string", description: "Change to get different phrasing for the same prompt" },
       },
       required: ["prompt"],
@@ -113,11 +115,12 @@ function callTool(name, args = {}) {
       if (args.censor !== undefined && !CENSOR.includes(args.censor)) return bad(`censor must be one of ${CENSOR.join(", ")}`);
       if (args.agents !== undefined && !Number.isInteger(args.agents)) return bad(`agents must be an integer from 1 to ${MAX_AGENTS}`);
       if (args.both !== undefined && typeof args.both !== "boolean") return bad("both must be a boolean");
+      for (const k of ["yap", "jargon"]) if (args[k] !== undefined && typeof args[k] !== "boolean") return bad(`${k} must be a boolean`);
       if (args.seed !== undefined && typeof args.seed !== "string" && typeof args.seed !== "number") return bad("seed must be a string");
       let out;
       try {
         normAgents(args.agents, args.level || "cook");
-        out = rewrite(p, { level: args.level, agents: args.agents, censor: args.censor, both: !!args.both, seed: args.seed });
+        out = rewrite(p, { level: args.level, agents: args.agents, censor: args.censor, both: !!args.both, yap: !!args.yap, jargon: !!args.jargon, seed: args.seed });
       } catch (e) { return bad(e.message); }
       return { ...text(out), structuredContent: { text: out, level: args.level || "cook", type: taskType(p), facts: extractFacts(p) } };
     }

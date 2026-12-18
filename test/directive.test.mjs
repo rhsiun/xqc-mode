@@ -22,7 +22,9 @@ const CLAUDE = { CLAUDECODE: "1" };
 const hook = (prompt, env = CLAUDE, o = {}) => { const out = runHook(prompt, { env, ...o }); return out ? JSON.parse(out) : null; };
 
 test("prefix parsing: options in any order, defaults, agent cap", () => {
-  assert.deepEqual(parse("xqc: fix a.js"), { ...D, gen: false, both: false, censor: "pg", agents: undefined, prompt: "fix a.js" });
+  assert.deepEqual(parse("xqc: fix a.js"), { ...D, gen: false, both: false, yap: false, jargon: false, censor: "pg", agents: undefined, prompt: "fix a.js" });
+  const yj = parse("xqc zerg yap jargon: add LODs"); assert.equal(yj.yap, true); assert.equal(yj.jargon, true); assert.equal(yj.level, "zerg");
+  assert.equal(parse("xqc rage ramble nerd: x").yap, true); assert.equal(parse("xqc rage ramble nerd: x").jargon, true);
   const d = parse("XQC zerg think 12 both bleep: build it\nsecond line");
   assert.equal(d.level, "zerg"); assert.equal(d.show, "thinking"); assert.equal(d.agents, 12);
   assert.equal(d.both, true); assert.equal(d.censor, "bleep"); assert.equal(d.prompt, "build it\nsecond line");
